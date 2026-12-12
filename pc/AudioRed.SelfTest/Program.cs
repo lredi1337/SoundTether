@@ -13,6 +13,34 @@ using AudioRed.Server.Protocol;
 // Поднимает AudioServer на тестовых портах и проверяет обнаружение, рукопожатие,
 // режим «динамик» (UDP и TCP, Opus и PCM) и режим «микрофон», плюс джиттер-буфер.
 
+// Режим «serve <port> <seconds>»: настоящий сервер без UI, печатает статистику сессий раз в секунду.
+if (args.Length >= 1 && args[0] == "serve")
+{
+    int sp = args.Length > 1 ? int.Parse(args[1]) : 59110;
+    int secs = args.Length > 2 ? int.Parse(args[2]) : 60;
+    using var srv = new AudioServer(new AppSettings { Port = sp, DiscoveryPort = sp + 1, ServerName = Environment.MachineName });
+    srv.Log += s => Console.WriteLine(s);
+    srv.Start();
+    var last = new Dictionary<uint, long>();
+    for (int t = 0; t < secs; t++)
+    {
+        await Task.Delay(1000);
+        foreach (var s in srv.Sessions)
+        {
+            var p = s.Params;
+            long bytes = p == null ? 0 : p.IsSpeaker ? (s.Sender?.BytesSent ?? 0) : s.BytesIn;
+            long kb = (bytes - last.GetValueOrDefault(s.Id)) * 8 / 1000;
+            last[s.Id] = bytes;
+            string extra = p == null ? "idle" : p.IsSpeaker
+                ? $"speaker {Proto.CodecName(p.Codec)} {p.Transport} {kb} kbit/s, phone buffer {s.RemoteBufferMs} ms, lost {s.RemoteLost}, loop {srv.LoopbackLevelDb:0} dB"
+                : $"mic {Proto.CodecName(p.Codec)} {p.Transport} {kb} kbit/s, buffer {s.Receiver?.BufferedMs:0} ms, lost {s.Receiver?.Jitter.Lost}, level {s.Receiver?.LevelDb:0} dB (phone {s.RemoteLevelDb:0}), ratio {s.Receiver?.Ratio:0.0000}, out {s.Sink?.DeviceName}";
+            Console.WriteLine($"t={t + 1,3}s {s.DeviceName} {s.Remote.Address} rtt {s.RttMs:0} ms | {extra}");
+        }
+    }
+    srv.Stop();
+    return 0;
+}
+
 int failed = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "  OK   " : "  FAIL ") + what); if (!ok) failed++; }
 

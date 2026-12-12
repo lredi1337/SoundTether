@@ -33,7 +33,7 @@ public sealed class MainForm : Form
     readonly LevelMeter _meterOut = new() { Width = 360 };
 
     readonly ComboBox _cbMic = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
-    readonly LinkLabel _lnkCable = new() { AutoSize = true, MaximumSize = new Size(560, 0) };
+    readonly LinkLabel _lnkCable = new() { AutoSize = true, MaximumSize = new Size(500, 0) };
     readonly TrackBar _tbBuffer = new() { Minimum = 1, Maximum = 30, TickFrequency = 2, Width = 260, AutoSize = false, Height = 30 };
     readonly Label _lblBuffer = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
     readonly TrackBar _tbGain = new() { Minimum = -20, Maximum = 30, TickFrequency = 5, Width = 260, AutoSize = false, Height = 30 };
@@ -66,8 +66,8 @@ public sealed class MainForm : Form
         Icon = _iconOn;
         Font = new Font("Segoe UI", 9f);
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(640, 760);
-        MinimumSize = new Size(560, 600);
+        ClientSize = new Size(720, 780);
+        MinimumSize = new Size(660, 720);
 
         BuildUi();
 
@@ -90,7 +90,7 @@ public sealed class MainForm : Form
 
     void BuildUi()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10), AutoScroll = true };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10) };
         root.RowStyles.Clear();
 
         var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
@@ -137,10 +137,10 @@ public sealed class MainForm : Form
         var gDev = Group(L.T("grp.devices"));
         gDev.Height = 150;
         gDev.AutoSize = false;
-        _lv.Columns.Add(L.T("col.device"), 130);
-        _lv.Columns.Add(L.T("col.addr"), 100);
+        _lv.Columns.Add(L.T("col.device"), 125);
+        _lv.Columns.Add(L.T("col.addr"), 95);
         _lv.Columns.Add(L.T("col.mode"), 75);
-        _lv.Columns.Add(L.T("col.codec"), 110);
+        _lv.Columns.Add(L.T("col.codec"), 165);
         _lv.Columns.Add(L.T("col.rate"), 70);
         _lv.Columns.Add(L.T("col.latency"), 85);
         _lv.Columns.Add(L.T("col.lost"), 55);

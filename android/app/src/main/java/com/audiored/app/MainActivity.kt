@@ -82,7 +82,12 @@ class MainActivity : ComponentActivity() {
         settings.addManual(s)
         settings.lastServerKey = s.key
         deepLinkServer.value = s
-        Toast.makeText(this, getString(R.string.qr_added, s.key), Toast.LENGTH_SHORT).show()
+        // audiored://host:port?start=speaker|mic — сразу запустить режим (QR «в один шаг», проверка через adb)
+        when (uri.getQueryParameter("start")) {
+            "speaker" -> startMode(s, "speaker")
+            "mic" -> startMode(s, "mic")
+            else -> Toast.makeText(this, getString(R.string.qr_added, s.key), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun startMode(server: ServerInfo, mode: String) {

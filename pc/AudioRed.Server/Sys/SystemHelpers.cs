@@ -67,8 +67,8 @@ public static class Firewall
         string exe = Autostart.ExePath;
         string cmd =
             $"netsh advfirewall firewall delete rule name=\"{RuleName}\" & " +
-            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=TCP profile=private,domain enable=yes & " +
-            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=UDP profile=private,domain enable=yes";
+            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=TCP profile=any remoteip=localsubnet enable=yes & " +
+            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=UDP profile=any remoteip=localsubnet enable=yes";
         try
         {
             var psi = new ProcessStartInfo("cmd.exe", "/c " + cmd)

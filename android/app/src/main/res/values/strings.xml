@@ -39,7 +39,7 @@
     <string name="qr_hint">Быстрое сопряжение: на ПК нажмите «QR-код» и наведите на него камеру телефона.</string>
     <string name="qr_added">Добавлен сервер %s</string>
     <string name="usb_server">USB (adb reverse)</string>
-    <string name="src_wifi">Wi-Fi</string>
+    <string name="src_wifi">в сети</string>
     <string name="src_manual">вручную</string>
     <string name="src_usb">кабель, нажмите «Подключить по USB» на ПК</string>
     <string name="delete">Удалить</string>

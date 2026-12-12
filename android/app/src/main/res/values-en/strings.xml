@@ -38,7 +38,7 @@
     <string name="qr_hint">Quick pairing: click \"QR code\" on the PC and point the phone camera at it.</string>
     <string name="qr_added">Server %s added</string>
     <string name="usb_server">USB (adb reverse)</string>
-    <string name="src_wifi">Wi-Fi</string>
+    <string name="src_wifi">network</string>
     <string name="src_manual">manual</string>
     <string name="src_usb">cable, click \"Connect via USB\" on the PC</string>
     <string name="delete">Delete</string>

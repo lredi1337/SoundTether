@@ -86,6 +86,25 @@ dotnet run --project pc\AudioRed.SelfTest
 
 Она поднимает сервер на порту 59180 и проверяет джиттер-буфер с дрейфом 0,2% и 2% потерь, обнаружение, режим «динамик» (Opus/UDP, PCM/UDP, Opus/TCP), приём микрофона, 20 циклов Старт/Стоп без утечки потоков и отказ при неверной версии протокола. В конце она печатает «ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ».
 
+Проверка с настоящим телефоном без окна программы. Сервер печатает пинг, битрейт, буфер, потери и уровень раз в секунду:
+
+```powershell
+dotnet run --project pc\AudioRed.SelfTest -- serve 59110 60
+# в другом окне: запустить режим на телефоне по ссылке
+adb shell am start -a android.intent.action.VIEW -d "'audiored://<IP ПК>:59110?start=speaker'" com.audiored.app
+adb reverse tcp:59110 tcp:59110
+adb shell am start -a android.intent.action.VIEW -d "'audiored://127.0.0.1:59110?start=mic'" com.audiored.app
+```
+
+Проверено на Galaxy S23 (Android 16):
+
+| Подключение | Результат |
+|---|---|
+| USB-модем, динамик, Opus 128k/UDP | ~143 кбит/с, пинг 0–16 мс, буфер 35–70 мс (цель 40), потерь 0, AudioTrack с FLAG_LOW_LATENCY |
+| adb reverse, динамик, Opus/TCP | ~143 кбит/с, буфер 60–80 мс, потерь 0 |
+| adb reverse, микрофон, Opus/TCP | буфер ~40 мс, ratio 0.9998–1.0003, уровень на ПК совпадает с уровнем на телефоне |
+| Перезапуск сервера | телефон переподключается сам |
+
 | Этап | Проверка |
 |---|---|
 | 1. Каркас | `dotnet build pc\AudioRed.sln` и `android\gradlew.bat assembleDebug` проходят без ошибок |
