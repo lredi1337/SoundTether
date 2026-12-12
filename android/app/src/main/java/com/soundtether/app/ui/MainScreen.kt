@@ -4,11 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -257,22 +251,15 @@ private fun StatusHero(state: UiState, selected: ServerInfo?, settings: Settings
         Status.ERROR -> stringResource(R.string.st_error) to Ar.RedHi
     }
     val live = state.status != Status.IDLE && state.status != Status.ERROR
-    val accent = if (state.mode == "mic") Ar.Green else Ar.Red
-    val bg = if (live) Brush.verticalGradient(listOf(accent.copy(alpha = 0.22f), Ar.Card)) else Brush.verticalGradient(listOf(Ar.Card, Ar.Card))
-
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(bg)
-            .border(1.dp, if (live) accent.copy(alpha = 0.35f) else Ar.Line, RoundedCornerShape(26.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ar.Card)
+            .border(1.dp, Ar.Line, RoundedCornerShape(18.dp))
             .padding(20.dp).animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // ореол и точка целиком внутри своей области, иначе края обрезаются
-            Canvas(Modifier.size(18.dp)) {
-                drawCircle(color.copy(alpha = 0.22f), radius = size.minDimension / 2)
-                drawCircle(color, radius = size.minDimension * 0.26f)
-            }
-            Spacer(Modifier.width(8.dp))
+            Canvas(Modifier.size(8.dp)) { drawCircle(color) }
+            Spacer(Modifier.width(10.dp))
             Text(text, fontWeight = FontWeight.SemiBold, color = color, fontSize = 14.sp)
         }
 
@@ -336,7 +323,7 @@ private fun StatusHero(state: UiState, selected: ServerInfo?, settings: Settings
 @Composable
 private fun Metric(label: String, value: String, unit: String, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.25f)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).background(Ar.Card2).padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(label.uppercase(), fontSize = 10.sp, letterSpacing = 0.8.sp, color = Ar.Dim, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.Bottom) {
@@ -351,39 +338,29 @@ private fun ModeTile(
     title: String, subtitle: String, icon: Int, accent: Color, active: Boolean, enabled: Boolean,
     modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    val bg = if (active) Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.55f))) else Brush.linearGradient(listOf(Ar.Card, Ar.Card))
+    val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.height(164.dp).alpha(if (enabled || active) 1f else 0.45f).clip(shape).background(bg)
+        modifier.height(164.dp).alpha(if (enabled || active) 1f else 0.45f).clip(shape).background(if (active) Ar.Red else Ar.Card)
             .border(1.dp, if (active) Color.Transparent else Ar.Line, shape)
             .clickable(enabled = enabled || active, onClick = onClick).padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (active) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(26.dp))
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), null, tint = Ar.Red, modifier = Modifier.size(26.dp))
                 }
             } else IconBadge(icon, accent, size = 48.dp, iconSize = 26.dp)
-            Spacer(Modifier.weight(1f))
-            if (active) PulseDot()
         }
         Column {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.height(2.dp))
             Text(
                 if (active) stringResource(R.string.tap_to_stop) else subtitle, fontSize = 12.sp, lineHeight = 15.sp,
-                color = if (active) Color.White.copy(alpha = 0.85f) else Ar.Dim,
+                color = if (active) Color.White else Ar.Dim,
             )
         }
     }
-}
-
-@Composable
-private fun PulseDot() {
-    val t = rememberInfiniteTransition(label = "pulse")
-    val a by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "a")
-    Box(Modifier.size(10.dp).alpha(a).clip(RoundedCornerShape(50)).background(Color.White))
 }
 
 @Composable
@@ -395,8 +372,8 @@ private fun ServerRow(s: ServerInfo, selected: Boolean, onClick: () -> Unit, onD
         ServerInfo.Source.Usb -> Triple(R.drawable.ic_terminal, Ar.Dim, stringResource(R.string.src_usb))
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(if (selected) Ar.Red.copy(alpha = 0.10f) else Color.Transparent)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Ar.Card2 else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

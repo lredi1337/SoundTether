@@ -109,9 +109,9 @@ fun ArCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(color)
-            .border(1.dp, border, RoundedCornerShape(22.dp))
+            .border(1.dp, border, RoundedCornerShape(18.dp))
             .padding(padding),
         content = content,
     )
@@ -131,7 +131,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 fun IconBadge(icon: Int, tint: Color, size: Dp = 44.dp, iconSize: Dp = 22.dp, solid: Boolean = false) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.3f))
-            .background(if (solid) tint else tint.copy(alpha = 0.14f)),
+            .background(if (solid) tint else Ar.Card2),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), null, tint = if (solid) Color.White else tint, modifier = Modifier.size(iconSize))
@@ -143,12 +143,11 @@ fun IconBadge(icon: Int, tint: Color, size: Dp = 44.dp, iconSize: Dp = 22.dp, so
 fun Chip(text: String, color: Color) {
     Text(
         text.uppercase(),
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.15f)).padding(horizontal = 9.dp, vertical = 3.dp),
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, color, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, color = color),
     )
 }
 
-private val MeterFill = Brush.horizontalGradient(0f to Ar.Green, 0.62f to Ar.Green, 0.84f to Ar.Yellow, 1f to Ar.Red)
 
 /** Индикатор уровня из сегментов, dBFS -60..0. */
 @Composable
@@ -162,11 +161,9 @@ fun LevelMeter(db: Float, modifier: Modifier = Modifier) {
         val r = CornerRadius(2.dp.toPx())
         for (i in 0 until segs) {
             val x = i * (w + gap)
-            if (i < lit) {
-                drawRoundRect(MeterFill, Offset(x, 0f), Size(w, size.height), r)
-            } else {
-                drawRoundRect(Ar.Line, Offset(x, 0f), Size(w, size.height), r)
-            }
+            // сплошные зоны: зелёная, жёлтая (от -23 dB), красная (от -10 dB)
+            val zone = when { i < segs * 0.62f -> Ar.Green; i < segs * 0.84f -> Ar.Yellow; else -> Ar.Red }
+            drawRoundRect(if (i < lit) zone else Ar.Line, Offset(x, 0f), Size(w, size.height), r)
         }
     }
 }
