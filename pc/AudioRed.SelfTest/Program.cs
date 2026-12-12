@@ -18,7 +18,7 @@ if (args.Length >= 1 && args[0] == "serve")
 {
     int sp = args.Length > 1 ? int.Parse(args[1]) : 59110;
     int secs = args.Length > 2 ? int.Parse(args[2]) : 60;
-    using var srv = new AudioServer(new AppSettings { Port = sp, DiscoveryPort = sp + 1, ServerName = Environment.MachineName });
+    using var srv = new AudioServer(new AppSettings { Port = sp, DiscoveryPort = sp + 1, ServerName = Environment.MachineName, NoSave = true });
     srv.Log += s => Console.WriteLine(s);
     srv.Start();
     var last = new Dictionary<uint, long>();
@@ -71,7 +71,7 @@ int failed = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "  OK   " : "  FAIL ") + what); if (!ok) failed++; }
 
 const int Port = 59180;
-var settings = new AppSettings { Port = Port, DiscoveryPort = Port + 1, ServerName = "SelfTest" };
+var settings = new AppSettings { Port = Port, DiscoveryPort = Port + 1, ServerName = "SelfTest", NoSave = true };
 // микрофон выводим на устройство по умолчанию, но шлём тишину — ничего не будет слышно
 using var server = new AudioServer(settings);
 server.Log += s => Console.WriteLine("    srv " + s);
@@ -154,6 +154,9 @@ Console.WriteLine("[start/stop x20]");
     Check(threads1 - threads0 < 10, "число потоков не растёт");
 }
 
+// ── 5б. Автопереключение устройства вывода Windows ──
+await SwitchDefaultTest();
+
 // ── 6. Неверная версия протокола ──
 Console.WriteLine("[protocol version]");
 {
@@ -212,6 +215,38 @@ async Task SpeakerTest(string codec, string transport)
     c.Send(new JsonObject { ["t"] = "stop" });
     var stopped = await c.WaitJson("stopped", 2000);
     Check(stopped != null, "stopped");
+}
+
+async Task SwitchDefaultTest()
+{
+    Console.WriteLine("[switch default output]");
+    string? orig = AudioRed.Server.Sys.DefaultDevice.GetDefaultRenderId();
+    var target = Devices.RenderDevices().FirstOrDefault(d => d.Id != orig);
+    if (orig == null || target == null) { Console.WriteLine("    пропущено: нужно минимум два активных устройства вывода"); return; }
+    Console.WriteLine($"    сейчас: {Devices.RenderDevices().First(d => d.Id == orig).Name}; цель: {target.Name}");
+    var st = new AppSettings { Port = Port + 10, DiscoveryPort = Port + 11, NoSave = true, LoopbackDeviceId = target.Id, SwitchDefaultWhileStreaming = true };
+    using (var srv = new AudioServer(st))
+    {
+        srv.Start();
+        using (var c = await Client.Connect(Port + 10))
+        {
+            await c.Start("speaker", "opus", "udp");
+            await Task.Delay(500);
+            Check(AudioRed.Server.Sys.DefaultDevice.GetDefaultRenderId() == target.Id, "во время трансляции устройство по умолчанию = выбранное");
+            Check(st.RestoreDefaultDeviceId == orig, "запомнено, что вернуть");
+            c.Send(new JsonObject { ["t"] = "stop" });
+            await c.WaitJson("stopped", 2000);
+            await Task.Delay(300);
+        }
+        Check(AudioRed.Server.Sys.DefaultDevice.GetDefaultRenderId() == orig, "после остановки прежнее устройство вернулось");
+        srv.Stop();
+    }
+    // восстановление после сбоя: в настройках осталась пометка, устройство не вернули
+    AudioRed.Server.Sys.DefaultDevice.SetDefaultRender(target.Id);
+    var st2 = new AppSettings { Port = Port + 10, DiscoveryPort = Port + 11, NoSave = true, RestoreDefaultDeviceId = orig };
+    using (new AudioServer(st2)) { }
+    Check(AudioRed.Server.Sys.DefaultDevice.GetDefaultRenderId() == orig, "после сбоя прежнее устройство возвращается при следующем запуске");
+    if (AudioRed.Server.Sys.DefaultDevice.GetDefaultRenderId() != orig) AudioRed.Server.Sys.DefaultDevice.SetDefaultRender(orig);
 }
 
 async Task MicTest()

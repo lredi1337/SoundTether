@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using AudioRed.Server.Audio;
 using AudioRed.Server.Net;
 using AudioRed.Server.Protocol;
@@ -30,6 +30,7 @@ public sealed class MainForm : Form
 
     readonly ComboBox _cbLoop = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
     readonly CheckBox _chkMute = new() { AutoSize = true };
+    readonly CheckBox _chkSwitch = new() { AutoSize = true };
     readonly LevelMeter _meterOut = new() { Width = 360 };
 
     readonly ComboBox _cbMic = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
@@ -111,7 +112,9 @@ public sealed class MainForm : Form
         tSpk.Controls.Add(Lbl(L.T("lbl.source")), 0, 0); tSpk.Controls.Add(_cbLoop, 1, 0);
         _chkMute.Text = L.T("chk.mutepc");
         tSpk.Controls.Add(_chkMute, 1, 1);
-        tSpk.Controls.Add(Lbl(L.T("lbl.level")), 0, 2); tSpk.Controls.Add(_meterOut, 1, 2);
+        _chkSwitch.Text = L.T("chk.switchdefault");
+        tSpk.Controls.Add(_chkSwitch, 1, 2);
+        tSpk.Controls.Add(Lbl(L.T("lbl.level")), 0, 3); tSpk.Controls.Add(_meterOut, 1, 3);
         gSpk.Controls.Add(tSpk);
         root.Controls.Add(gSpk);
 
@@ -175,6 +178,7 @@ public sealed class MainForm : Form
         {
             if (_loadingUi) return;
             _s.LoopbackDeviceId = (_cbLoop.SelectedItem as DevItem)?.Id;
+            UpdateSwitchUi();
             _s.Save();
             _server.ApplyAudioSettings(true, false);
         };
@@ -185,6 +189,12 @@ public sealed class MainForm : Form
             _s.Save();
             _server.ApplyAudioSettings(false, true);
             UpdateCableHint();
+        };
+        _chkSwitch.CheckedChanged += (_, _) =>
+        {
+            UpdateSwitchUi();
+            if (_loadingUi) return;
+            _s.SwitchDefaultWhileStreaming = _chkSwitch.Checked; _s.Save(); _server.ApplyAudioSettings(true, false);
         };
         _chkMute.CheckedChanged += (_, _) =>
         {
@@ -262,6 +272,15 @@ public sealed class MainForm : Form
         }
         finally { _loadingUi = false; }
         UpdateCableHint();
+        UpdateSwitchUi();
+    }
+
+    /// <summary>Переключать можно только конкретное устройство, не «по умолчанию».</summary>
+    void UpdateSwitchUi()
+    {
+        bool specific = (_cbLoop.SelectedItem as DevItem)?.Id != null;
+        _chkSwitch.Enabled = specific;
+        _chkMute.Enabled = !(specific && _chkSwitch.Checked);
     }
 
     void UpdateCableHint() => _lnkCable.Visible = Devices.FindVbCable() == null;
@@ -272,6 +291,7 @@ public sealed class MainForm : Form
         try
         {
             _chkMute.Checked = _s.MutePcWhileStreaming;
+            _chkSwitch.Checked = _s.SwitchDefaultWhileStreaming;
             _tbBuffer.Value = Math.Clamp(_s.MicBufferMs / 10, _tbBuffer.Minimum, _tbBuffer.Maximum);
             _tbGain.Value = Math.Clamp((int)_s.MicGainDb, _tbGain.Minimum, _tbGain.Maximum);
             _lblBuffer.Text = $"{_tbBuffer.Value * 10} {L.T("ms")}";

@@ -15,6 +15,10 @@ public sealed class AppSettings
     /// <summary>Устройство вывода для микрофона телефона. null — автоматически (CABLE Input или устройство по умолчанию).</summary>
     public string? MicOutputDeviceId { get; set; }
     public bool MutePcWhileStreaming { get; set; }
+    /// <summary>На время трансляции делать выбранный источник (LoopbackDeviceId) устройством вывода Windows по умолчанию.</summary>
+    public bool SwitchDefaultWhileStreaming { get; set; }
+    /// <summary>Какое устройство вернуть после трансляции (переживает сбой программы).</summary>
+    public string? RestoreDefaultDeviceId { get; set; }
 
     /// <summary>Целевой размер буфера на приёме микрофона, мс.</summary>
     public int MicBufferMs { get; set; } = 40;
@@ -27,6 +31,9 @@ public sealed class AppSettings
     public bool AutoAdbReverse { get; set; }
     public string Language { get; set; } = "ru";
     public bool FirewallPrompted { get; set; }
+
+    /// <summary>Не записывать на диск (тесты).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool NoSave { get; set; }
 
     public string EffectiveName => string.IsNullOrWhiteSpace(ServerName) ? Environment.MachineName : ServerName!;
 
@@ -53,6 +60,7 @@ public sealed class AppSettings
 
     public void Save()
     {
+        if (NoSave) return;
         try
         {
             Directory.CreateDirectory(Dir);

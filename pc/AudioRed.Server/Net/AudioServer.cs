@@ -1,7 +1,8 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using AudioRed.Server.Audio;
 using AudioRed.Server.Protocol;
+using AudioRed.Server.Sys;
 
 namespace AudioRed.Server.Net;
 
@@ -32,6 +33,8 @@ public sealed class AudioServer : IDisposable
         Settings = settings;
         _watcher = new DeviceWatcher();
         _watcher.DeviceGone += OnDeviceGone;
+        // прошлый запуск завершился во время трансляции (сбой, выключение) — вернуть устройство вывода
+        if (Settings.RestoreDefaultDeviceId != null) lock (_lock) RestoreDefaultLocked();
     }
 
     public DeviceWatcher Watcher => _watcher;
@@ -272,23 +275,67 @@ public sealed class AudioServer : IDisposable
     void UpdateLoopbackLocked()
     {
         bool need = _speakers.Length > 0;
-        if (need && _loop == null)
+        if (need && _loop == null) StartLoopLocked();
+        else if (!need && _loop != null) StopLoopLocked();
+    }
+
+    void StartLoopLocked()
+    {
+        SwitchDefaultLocked();
+        _loop = new LoopbackSource(Settings.LoopbackDeviceId, _watcher);
+        _loop.Log += LogMsg;
+        _loop.Audio += OnLoopbackAudio;
+        _loop.Start();
+        if (Settings.MutePcWhileStreaming && _switchedTo == null) _muter.Mute(_loop.ActiveDeviceId);
+    }
+
+    void StopLoopLocked()
+    {
+        var l = _loop;
+        _loop = null;
+        if (l != null)
         {
-            _loop = new LoopbackSource(Settings.LoopbackDeviceId, _watcher);
-            _loop.Log += LogMsg;
-            _loop.Audio += OnLoopbackAudio;
-            _loop.Start();
-            if (Settings.MutePcWhileStreaming) _muter.Mute(_loop.ActiveDeviceId);
-        }
-        else if (!need && _loop != null)
-        {
-            var l = _loop;
-            _loop = null;
             l.Audio -= OnLoopbackAudio;
             l.Dispose();
-            _muter.Restore();
         }
+        _muter.Restore();
+        RestoreDefaultLocked();
     }
+
+    // ── Автопереключение устройства вывода Windows на время трансляции ──
+    string? _switchedTo;
+
+    void SwitchDefaultLocked()
+    {
+        string? target = Settings.LoopbackDeviceId;
+        if (!Settings.SwitchDefaultWhileStreaming || target == null || !DefaultDevice.IsActive(target)) return;
+        string? prev = DefaultDevice.GetDefaultRenderId();
+        if (prev == null || prev == target) return;
+        if (target == MicDeviceId())
+            LogMsg("Внимание: устройство динамика совпадает с выводом микрофона — звук микрофона вернётся на телефон");
+        if (!DefaultDevice.SetDefaultRender(target)) { LogMsg("Не удалось сменить устройство вывода Windows"); return; }
+        _switchedTo = target;
+        Settings.RestoreDefaultDeviceId = prev;
+        Settings.Save();
+        LogMsg($"Устройство вывода Windows на время трансляции: {DeviceName(target)} (было {DeviceName(prev)})");
+    }
+
+    void RestoreDefaultLocked()
+    {
+        string? prev = Settings.RestoreDefaultDeviceId;
+        string? switched = _switchedTo;
+        _switchedTo = null;
+        if (prev == null) return;
+        Settings.RestoreDefaultDeviceId = null;
+        Settings.Save();
+        // если пользователь за это время сам выбрал другое устройство — не трогаем
+        string? cur = DefaultDevice.GetDefaultRenderId();
+        if (switched != null && cur != switched) return;
+        if (DefaultDevice.IsActive(prev) && DefaultDevice.SetDefaultRender(prev))
+            LogMsg($"Устройство вывода Windows возвращено: {DeviceName(prev)}");
+    }
+
+    static string DeviceName(string id) => Devices.RenderDevices().FirstOrDefault(d => d.Id == id)?.Name ?? id;
 
     void OnLoopbackAudio(float[] stereo, int frames)
     {
@@ -309,15 +356,12 @@ public sealed class AudioServer : IDisposable
         {
             if (loopbackChanged && _loop != null)
             {
-                _loop.Audio -= OnLoopbackAudio;
-                _loop.Dispose();
-                _loop = null;
-                _muter.Restore();
+                StopLoopLocked();
                 UpdateLoopbackLocked();
             }
             else if (_loop != null)
             {
-                if (Settings.MutePcWhileStreaming) _muter.Mute(_loop.ActiveDeviceId);
+                if (Settings.MutePcWhileStreaming && _switchedTo == null) _muter.Mute(_loop.ActiveDeviceId);
                 else _muter.Restore();
             }
             foreach (var s in _sessions)
