@@ -90,4 +90,10 @@
     <string name="tether_hint">Подключите телефон к ПК кабелем и включите «USB-модем». Режим разработчика не нужен: ПК найдётся сам, а звук пойдёт по проводу, без задержек Wi-Fi.</string>
     <string name="tether_on_hint">USB-модем включён. Ищем ПК по кабелю… Убедитесь, что SoundTether на ПК запущен.</string>
     <string name="tether_btn">Открыть настройки USB-модема</string>
+    <string name="link_invalid">Неверная ссылка SoundTether</string>
+    <string name="link_mic_title">Передавать микрофон?</string>
+    <string name="link_mic_text">Ссылка просит включить микрофон телефона и передавать звук на %s. Начинайте, только если это ваш компьютер.</string>
+    <string name="link_speaker_title">Принимать звук?</string>
+    <string name="link_speaker_text">Ссылка просит подключиться к %s и воспроизводить звук с него.</string>
+    <string name="link_start">Начать</string>
 </resources>

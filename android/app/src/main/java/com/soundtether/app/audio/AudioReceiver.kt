@@ -11,6 +11,7 @@ import kotlin.math.pow
  * Джиттер-буфер закодированных кадров по seq. put() — сетевой поток, pull() — аудиопоток.
  */
 class JitterBuffer {
+    companion object { const val MAX_PAYLOAD = 4096 }
     enum class Pull { PACKET, LOST, EMPTY }
 
     private val slots = 512
@@ -29,6 +30,7 @@ class JitterBuffer {
     @Volatile var late = 0L; private set
 
     @Synchronized fun put(seq: Int, src: ByteArray, off: Int, len: Int) {
+        if (len < 0 || len > MAX_PAYLOAD) return // крупнее кадра не бывает: мусор, иначе pull упадёт
         received++
         if (!started) { started = true; next = seq; maxSeq = seq }
         val d = seq - next
@@ -80,7 +82,7 @@ class JitterBuffer {
 class AudioReceiver(codec: Byte, private val ch: Int, frameSamples: Int, targetMs: Int) {
     val jitter = JitterBuffer()
     private val dec = createDecoder(codec, ch)
-    private val pkt = ByteArray(4096)
+    private val pkt = ByteArray(JitterBuffer.MAX_PAYLOAD)
     private val lenOut = IntArray(1)
     private val decBuf = ShortArray(MAX_FRAME_SAMPLES * ch)
 

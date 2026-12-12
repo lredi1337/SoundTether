@@ -121,18 +121,30 @@ public sealed class AudioServer : IDisposable
         {
             TcpClient c;
             try { c = await listener.AcceptTcpClientAsync(ct); }
-            catch { break; }
-            ClientSession s;
-            lock (_lock)
+            catch (OperationCanceledException) { break; }
+            catch (ObjectDisposedException) { break; }
+            catch (Exception)
             {
-                if (_sessions.Count >= 16) { c.Close(); continue; }
-                uint id = unchecked(_nextId++);
-                if (id == 0) id = unchecked(_nextId++);
-                s = new ClientSession(this, c, id);
-                _sessions.Add(s);
+                // Клиент оборвал соединение (RST) раньше, чем мы его приняли, и т.п.
+                // Это проблема одного подключения: продолжаем слушать, иначе сервер «глохнет».
+                if (ct.IsCancellationRequested) break;
+                continue;
             }
-            s.Run();
-            NotifyChanged();
+            try
+            {
+                ClientSession s;
+                lock (_lock)
+                {
+                    if (_sessions.Count >= 16) { c.Close(); continue; }
+                    uint id = unchecked(_nextId++);
+                    if (id == 0) id = unchecked(_nextId++);
+                    s = new ClientSession(this, c, id);
+                    _sessions.Add(s);
+                }
+                s.Run();
+                NotifyChanged();
+            }
+            catch (Exception) { try { c.Close(); } catch { } }
         }
     }
 

@@ -29,8 +29,12 @@ public sealed class JitterBuffer
         for (int i = 0; i < Slots; i++) _data[i] = new byte[1500];
     }
 
+    /// <summary>Больше этого кадров не бывает (PCM 20 мс стерео = 3840 байт); крупнее — мусор или атака.</summary>
+    public const int MaxPayload = 4096;
+
     public void Put(uint seq, ReadOnlySpan<byte> payload)
     {
+        if (payload.Length > MaxPayload) return;
         lock (_lock)
         {
             Received++;

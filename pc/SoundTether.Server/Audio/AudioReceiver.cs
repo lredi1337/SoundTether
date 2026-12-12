@@ -11,7 +11,7 @@ public sealed class AudioReceiver
     readonly JitterBuffer _jb = new();
     readonly IFrameDecoder _dec;
     readonly int _ch;          // каналы потока
-    readonly byte[] _pkt = new byte[4096];
+    readonly byte[] _pkt = new byte[JitterBuffer.MaxPayload];
     readonly float[] _decBuf;
 
     // FIFO декодированных сэмплов (interleaved, _ch каналов)

@@ -89,4 +89,10 @@
     <string name="tether_hint">Connect the phone to the PC with a cable and turn on \"USB tethering\". No developer mode needed: the PC is found automatically and audio goes over the wire, without Wi-Fi delays.</string>
     <string name="tether_on_hint">USB tethering is on. Looking for the PC over the cable… Make sure SoundTether is running on the PC.</string>
     <string name="tether_btn">Open USB tethering settings</string>
+    <string name="link_invalid">Invalid SoundTether link</string>
+    <string name="link_mic_title">Send your microphone?</string>
+    <string name="link_mic_text">This link asks to turn on the phone microphone and send its audio to %s. Continue only if this is your computer.</string>
+    <string name="link_speaker_title">Play audio?</string>
+    <string name="link_speaker_text">This link asks to connect to %s and play its audio.</string>
+    <string name="link_start">Start</string>
 </resources>

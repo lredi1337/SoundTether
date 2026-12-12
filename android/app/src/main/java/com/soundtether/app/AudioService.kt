@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.InetAddress
 
@@ -250,7 +250,10 @@ class AudioService : Service() {
             try { c.connect() } catch (e: Exception) { throw Exception(getString(R.string.err_connect, server.host, server.port) + " (" + (e.message ?: "") + ")") }
             c.sendJson(JSONObject().put("t", "hello").put("proto", Proto.VERSION).put("app", "SoundTether-Android")
                 .put("ver", appVersion()).put("device", deviceName()).put("id", installId()))
-            val w = try { withTimeout(4000) { welcome.await() } } catch (e: Exception) { fatal?.let { throw FatalError(it) }; throw e }
+            // withTimeoutOrNull, а не withTimeout: таймаут withTimeout — это CancellationException,
+            // и цикл переподключения принимал его за «Стоп» и навсегда замолкал.
+            val w = try { withTimeoutOrNull(4000) { welcome.await() } } catch (e: CancellationException) { throw e } catch (e: Exception) { fatal?.let { throw FatalError(it) }; throw e }
+                ?: throw Exception(getString(R.string.st_timeout))
             val session = w.optLong("session").toInt()
             val udpPort = w.optInt("udpPort", server.port)
             val serverName = w.optString("name", server.name)
@@ -266,7 +269,7 @@ class AudioService : Service() {
             )
             c.sendJson(JSONObject().put("t", "start").put("mode", req.mode).put("codec", Proto.codecName(req.codec))
                 .put("bitrate", req.bitrate).put("frameMs", req.frameMs).put("channels", req.channels).put("transport", req.transport))
-            val st = withTimeout(4000) { started.await() }
+            val st = withTimeoutOrNull(4000) { started.await() } ?: throw Exception(getString(R.string.st_timeout))
             val p = StreamParams(
                 mode = st.optString("mode", req.mode),
                 codec = if (st.optString("codec") == "pcm") Proto.CODEC_PCM else Proto.CODEC_OPUS,
