@@ -2,9 +2,9 @@
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <!-- знак помещается в безопасную зону адаптивной иконки (круг 66dp) -->
     <group android:translateX="22" android:translateY="22" android:scaleX="0.64" android:scaleY="0.64">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M12.5,50a7.5,7.5 0 1 0 15,0a7.5,7.5 0 1 0 -15,0z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M72.5,50a7.5,7.5 0 1 0 15,0a7.5,7.5 0 1 0 -15,0z"/>
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.5" android:strokeLineCap="round" android:fillColor="#00000000"
-            android:pathData="M30,50C36,30 44,30 50,50S64,70 70,50"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M13.5,50a8.5,8.5 0 1 0 17,0a8.5,8.5 0 1 0 -17,0z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M69.5,50a8.5,8.5 0 1 0 17,0a8.5,8.5 0 1 0 -17,0z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+            android:pathData="M22,50 H29 C35,50 35,32 41,32 C50,32 50,68 59,68 C65,68 65,50 71,50 H78"/>
     </group>
 </vector>

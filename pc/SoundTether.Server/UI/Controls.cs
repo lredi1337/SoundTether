@@ -271,18 +271,21 @@ public static class AppIcon
                    active ? SD.Color.FromArgb(239, 83, 80) : SD.Color.FromArgb(110, 110, 116),
                    active ? SD.Color.FromArgb(183, 28, 28) : SD.Color.FromArgb(62, 62, 68), 45f))
             g.FillPath(br, path);
-        // Логотип «Связь»: два узла и звуковая волна между ними (сетка 100×100)
+        // Логотип «Связь»: провод между двумя устройствами с плавной звуковой волной (сетка 100×100)
         float k = s / 100f;
         using var white = new SD.SolidBrush(SD.Color.White);
-        float rd = 7.5f * k;
-        g.FillEllipse(white, 20 * k - rd, 50 * k - rd, 2 * rd, 2 * rd);
-        g.FillEllipse(white, 80 * k - rd, 50 * k - rd, 2 * rd, 2 * rd);
-        using var pen = new SD.Pen(SD.Color.White, Math.Max(1.6f, 7.5f * k)) { StartCap = SD.Drawing2D.LineCap.Round, EndCap = SD.Drawing2D.LineCap.Round };
-        g.DrawBeziers(pen, new SD.PointF[]
-        {
-            new(30 * k, 50 * k), new(36 * k, 30 * k), new(44 * k, 30 * k), new(50 * k, 50 * k),
-            new(56 * k, 70 * k), new(64 * k, 70 * k), new(70 * k, 50 * k),
-        });
+        float rd = 8.5f * k;
+        g.FillEllipse(white, 22 * k - rd, 50 * k - rd, 2 * rd, 2 * rd);
+        g.FillEllipse(white, 78 * k - rd, 50 * k - rd, 2 * rd, 2 * rd);
+        using var pen = new SD.Pen(SD.Color.White, Math.Max(1.5f, 7f * k))
+        { StartCap = SD.Drawing2D.LineCap.Round, EndCap = SD.Drawing2D.LineCap.Round, LineJoin = SD.Drawing2D.LineJoin.Round };
+        using var wave = new SD.Drawing2D.GraphicsPath();
+        wave.AddLine(22 * k, 50 * k, 29 * k, 50 * k);
+        wave.AddBezier(29 * k, 50 * k, 35 * k, 50 * k, 35 * k, 32 * k, 41 * k, 32 * k);
+        wave.AddBezier(41 * k, 32 * k, 50 * k, 32 * k, 50 * k, 68 * k, 59 * k, 68 * k);
+        wave.AddBezier(59 * k, 68 * k, 65 * k, 68 * k, 65 * k, 50 * k, 71 * k, 50 * k);
+        wave.AddLine(71 * k, 50 * k, 78 * k, 50 * k);
+        g.DrawPath(pen, wave);
         return bmp;
     }
 

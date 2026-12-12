@@ -29,10 +29,10 @@
                     <Viewbox Width="38" Height="38">
                         <Canvas Width="100" Height="100">
                             <Rectangle Width="100" Height="100" RadiusX="24" RadiusY="24" Fill="{StaticResource LogoBrush}"/>
-                            <Ellipse Canvas.Left="12.5" Canvas.Top="42.5" Width="15" Height="15" Fill="White"/>
-                            <Ellipse Canvas.Left="72.5" Canvas.Top="42.5" Width="15" Height="15" Fill="White"/>
-                            <Path Stroke="White" StrokeThickness="7.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Data="M30,50 C36,30 44,30 50,50 S64,70 70,50"/>
+                            <Ellipse Canvas.Left="13.5" Canvas.Top="41.5" Width="17" Height="17" Fill="White"/>
+                            <Ellipse Canvas.Left="69.5" Canvas.Top="41.5" Width="17" Height="17" Fill="White"/>
+                            <Path Stroke="White" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Data="M22,50 H29 C35,50 35,32 41,32 C50,32 50,68 59,68 C65,68 65,50 71,50 H78"/>
                         </Canvas>
                     </Viewbox>
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">

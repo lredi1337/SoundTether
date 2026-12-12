@@ -20,20 +20,21 @@ function New-AppBitmap([int]$size) {
     $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush ((New-Object System.Drawing.RectangleF 0, 0, $s, $s)),
         ([System.Drawing.Color]::FromArgb(239, 83, 80)), ([System.Drawing.Color]::FromArgb(183, 28, 28)), 45.0
     $g.FillPath($br, $p)
-    # Логотип «Связь»: два узла (устройства) и звуковая волна между ними. Координаты в сетке 100×100.
+    # Логотип «Связь»: провод между двумя устройствами с плавной звуковой волной. Сетка 100×100.
     $k = $s / 100.0
     $white = [System.Drawing.Brushes]::White
-    $rd = 7.5 * $k
-    $g.FillEllipse($white, (20 * $k - $rd), (50 * $k - $rd), (2 * $rd), (2 * $rd))
-    $g.FillEllipse($white, (80 * $k - $rd), (50 * $k - $rd), (2 * $rd), (2 * $rd))
-    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), ([Math]::Max(1.6, 7.5 * $k))
-    $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
-    $wave = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF (30*$k), (50*$k)), (New-Object System.Drawing.PointF (36*$k), (30*$k)),
-        (New-Object System.Drawing.PointF (44*$k), (30*$k)), (New-Object System.Drawing.PointF (50*$k), (50*$k)),
-        (New-Object System.Drawing.PointF (56*$k), (70*$k)), (New-Object System.Drawing.PointF (64*$k), (70*$k)),
-        (New-Object System.Drawing.PointF (70*$k), (50*$k)))
-    $g.DrawBeziers($pen, $wave)
+    $rd = 8.5 * $k
+    $g.FillEllipse($white, (22 * $k - $rd), (50 * $k - $rd), (2 * $rd), (2 * $rd))
+    $g.FillEllipse($white, (78 * $k - $rd), (50 * $k - $rd), (2 * $rd), (2 * $rd))
+    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), ([Math]::Max(1.5, 7 * $k))
+    $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
+    $w = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $w.AddLine(22*$k, 50*$k, 29*$k, 50*$k)
+    $w.AddBezier(29*$k, 50*$k, 35*$k, 50*$k, 35*$k, 32*$k, 41*$k, 32*$k)
+    $w.AddBezier(41*$k, 32*$k, 50*$k, 32*$k, 50*$k, 68*$k, 59*$k, 68*$k)
+    $w.AddBezier(59*$k, 68*$k, 65*$k, 68*$k, 65*$k, 50*$k, 71*$k, 50*$k)
+    $w.AddLine(71*$k, 50*$k, 78*$k, 50*$k)
+    $g.DrawPath($pen, $w)
     $g.Dispose()
     return $bmp
 }
