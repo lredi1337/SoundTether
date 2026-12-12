@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AudioRed</string>
+    <string name="notif_channel">Трансляция звука</string>
+
+    <string name="mode_speaker">Динамик</string>
+    <string name="mode_speaker_sub">Звук ПК → телефон</string>
+    <string name="mode_mic">Микрофон</string>
+    <string name="mode_mic_sub">Телефон → микрофон ПК</string>
+    <string name="tap_to_stop">Нажмите, чтобы остановить</string>
+
+    <string name="st_idle">Не подключено</string>
+    <string name="st_connecting">Подключение…</string>
+    <string name="st_reconnecting">Связь потеряна, переподключение…</string>
+    <string name="st_streaming">Идёт трансляция</string>
+    <string name="st_streaming_speaker">Играет звук ПК</string>
+    <string name="st_streaming_mic">Микрофон передаётся на ПК</string>
+    <string name="st_muted">Звук выключен</string>
+    <string name="st_ducked">Приглушено: звонок или другое приложение</string>
+    <string name="st_error">Ошибка</string>
+    <string name="st_disconnected">Отключено</string>
+    <string name="st_server_stopped">Сервер остановил трансляцию</string>
+    <string name="st_timeout">Нет ответа от сервера</string>
+
+    <string name="err_mic_permission">Нужно разрешение на запись звука, чтобы передавать микрофон.</string>
+    <string name="err_protocol">Версии AudioRed на ПК и телефоне несовместимы. Обновите обе.</string>
+    <string name="err_connect">Не удалось подключиться к %1$s:%2$d. Проверьте, что AudioRed запущен на ПК и брандмауэр разрешает подключения.</string>
+
+    <string name="btn_stop">Стоп</string>
+    <string name="btn_mute">Mute</string>
+    <string name="btn_unmute">Включить звук</string>
+    <string name="btn_vol_down">Громкость −</string>
+    <string name="btn_vol_up">Громкость +</string>
+
+    <string name="servers">Компьютеры</string>
+    <string name="refresh">Обновить</string>
+    <string name="add_manual">Добавить по IP</string>
+    <string name="searching_hint">Ищем AudioRed в сети… Если ПК не находится, добавьте его по IP или подключитесь по USB.</string>
+    <string name="qr_hint">Быстрое сопряжение: на ПК нажмите «QR-код» и наведите на него камеру телефона.</string>
+    <string name="qr_added">Добавлен сервер %s</string>
+    <string name="usb_server">USB (adb reverse)</string>
+    <string name="src_wifi">Wi-Fi</string>
+    <string name="src_manual">вручную</string>
+    <string name="src_usb">кабель, нажмите «Подключить по USB» на ПК</string>
+    <string name="delete">Удалить</string>
+    <string name="ip_address">IP-адрес ПК</string>
+    <string name="port">Порт</string>
+    <string name="add">Добавить</string>
+    <string name="cancel">Отмена</string>
+    <string name="back">Назад</string>
+
+    <string name="ping">Пинг</string>
+    <string name="buffer">Буфер</string>
+    <string name="lost">Потеряно</string>
+    <string name="volume">Громкость</string>
+
+    <string name="settings">Настройки</string>
+    <string name="settings_apply_hint">Изменения применяются при следующем запуске трансляции (громкость и усиление — сразу).</string>
+    <string name="sec_quality">Качество и передача</string>
+    <string name="codec">Кодек</string>
+    <string name="codec_pcm">PCM без сжатия</string>
+    <string name="bitrate">Битрейт Opus</string>
+    <string name="kbps">кбит/с</string>
+    <string name="frame_size">Размер кадра</string>
+    <string name="transport">Транспорт звука</string>
+    <string name="auto">Авто</string>
+    <string name="transport_hint">Авто: UDP по Wi-Fi, TCP для USB (adb reverse пробрасывает только TCP).</string>
+    <string name="sec_speaker">Динамик (ПК → телефон)</string>
+    <string name="buffer_min">минимальная задержка</string>
+    <string name="buffer_stable">стабильно</string>
+    <string name="stereo">Стерео</string>
+    <string name="mute_on_unplug">Выключать звук, когда отключены наушники</string>
+    <string name="sec_mic">Микрофон (телефон → ПК)</string>
+    <string name="mic_source">Источник</string>
+    <string name="mic_source_hint">VOICE_COMM — со встроенным шумо- и эхоподавлением телефона; UNPROCESSED — «сырой» звук (если телефон поддерживает).</string>
+    <string name="ns">Шумоподавление</string>
+    <string name="aec">Подавление эха</string>
+    <string name="agc">Автоусиление</string>
+    <string name="gain">Усиление</string>
+    <string name="sec_connection">Подключение</string>
+    <string name="discovery_port">Порт обнаружения</string>
+    <string name="auto_reconnect">Переподключаться при обрыве</string>
+</resources>
