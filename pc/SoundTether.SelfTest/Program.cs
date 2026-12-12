@@ -117,6 +117,74 @@ if (args.Length >= 1 && args[0] == "loopmute")
     return 0;
 }
 
+// Режим «cable»: «телефон» шлёт тон 440 Гц в режиме микрофона → сервер выводит его (Авто = VB-Cable)
+// → проверяем, что тон слышен на записывающем устройстве CABLE Output.
+if (args.Length >= 1 && args[0] == "cable")
+{
+    const int cport = 59186;
+    using var en = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+    var cableOut = en.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Capture, NAudio.CoreAudioApi.DeviceState.Active)
+        .FirstOrDefault(d => d.FriendlyName.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase));
+    if (cableOut == null) { Console.WriteLine("FAIL: нет устройства записи CABLE Output"); return 1; }
+    Console.WriteLine($"запись с: {cableOut.FriendlyName}");
+
+    // анализ захваченного звука: пиковый уровень и частота по переходам через ноль
+    object gate = new();
+    double sumSq = 0; long count = 0, crossings = 0; float prev = 0;
+    using var cap = new NAudio.CoreAudioApi.WasapiCapture(cableOut, true, 20);
+    var fmt = cap.WaveFormat;
+    cap.DataAvailable += (_, e) =>
+    {
+        int bps = fmt.BitsPerSample / 8, frame = bps * fmt.Channels;
+        lock (gate)
+            for (int i = 0; i + frame <= e.BytesRecorded; i += frame)
+            {
+                float v = fmt.Encoding == NAudio.Wave.WaveFormatEncoding.IeeeFloat || fmt.BitsPerSample == 32 && fmt.Encoding == NAudio.Wave.WaveFormatEncoding.Extensible
+                    ? BitConverter.ToSingle(e.Buffer, i)
+                    : BitConverter.ToInt16(e.Buffer, i) / 32768f;
+                sumSq += v * v; count++;
+                if (prev < 0 && v >= 0) crossings++;
+                prev = v;
+            }
+    };
+    (double db, double hz) Measure() { lock (gate) { var r = (count > 0 ? 10 * Math.Log10(sumSq / count + 1e-12) : -120, count > 0 ? crossings * (double)fmt.SampleRate / count : 0); sumSq = 0; count = 0; crossings = 0; return r; } }
+    cap.StartRecording();
+
+    var cs = new AppSettings { Port = cport, DiscoveryPort = cport + 1, ServerName = "CableTest", NoSave = true };
+    using var srv = new AudioServer(cs);
+    srv.Start();
+    await Task.Delay(700);
+    var quiet = Measure();
+    Console.WriteLine($"до теста (тишина): {quiet.db:0} dBFS");
+
+    using var c = await Client.Connect(cport);
+    var started = await c.Start("mic", "opus", "udp", channels: 1);
+    if (started == null) { Console.WriteLine("FAIL: сервер не начал режим микрофона"); return 1; }
+    var enc = CodecFactory.CreateEncoder(Proto.CodecOpus, 1, 64000, false);
+    var pcm = new float[480];
+    var pkt = new byte[1500];
+    double ph = 0;
+    using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    for (uint i = 0; i < 300; i++) // 3 с
+    {
+        for (int k = 0; k < 480; k++) { pcm[k] = 0.3f * MathF.Sin((float)ph); ph += 2 * Math.PI * 440 / 48000; }
+        int len = enc.Encode(pcm, 480, pkt.AsSpan(Proto.HeaderSize));
+        Proto.WriteHeader(pkt, Proto.TypeAudio, Proto.CodecOpus, 1, c.Session, i, i * 480);
+        udp.Send(pkt, Proto.HeaderSize + len, new IPEndPoint(IPAddress.Loopback, cport));
+        if (i == 100) Measure(); // первую секунду пропускаем: буфер наполняется
+        while (sw.ElapsedMilliseconds < (i + 1) * 10) await Task.Delay(1);
+    }
+    var tone = Measure();
+    var sess = srv.Sessions.FirstOrDefault(x => x.Id == c.Session);
+    Console.WriteLine($"сервер выводит на: {sess?.Sink?.DeviceName}");
+    Console.WriteLine($"с тоном: {tone.db:0} dBFS, частота ≈ {tone.hz:0} Гц");
+    cap.StopRecording();
+    bool ok = tone.db > -30 && Math.Abs(tone.hz - 440) < 25 && (sess?.Sink?.DeviceName ?? "").Contains("CABLE", StringComparison.OrdinalIgnoreCase);
+    Console.WriteLine(ok ? "OK: звук «телефона» доходит до CABLE Output" : "FAIL: звук не дошёл до CABLE Output");
+    return ok ? 0 : 1;
+}
+
 int failed = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "  OK   " : "  FAIL ") + what); if (!ok) failed++; }
 
