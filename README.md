@@ -1,6 +1,8 @@
 # SoundTether
 
-Бесплатная программа без ограничений: звук с ПК на Android-телефон и микрофон телефона на ПК.
+Бесплатная программа с открытым кодом: звук с ПК на Android-телефон и микрофон телефона на ПК.
+
+**Windows 10/11 + Android 8.0+** · лицензия [GPL-3.0](LICENSE)
 
 - **Динамик (ПК → телефон).** Системный звук Windows (WASAPI Loopback) играет на телефоне, как на беспроводных колонках или наушниках.
 - **Микрофон (телефон → ПК).** Микрофон телефона становится микрофоном Windows через бесплатный драйвер **VB-Cable**. Его видят Discord, OBS, Zoom, игры.
@@ -140,3 +142,7 @@ adb shell am start -a android.intent.action.VIEW -d "'soundtether://127.0.0.1:59
 ## Лицензии сторонних библиотек
 
 NAudio (MIT), Concentus (BSD-3, порт libopus), QRCoder (MIT), AndroidX и Jetpack Compose (Apache 2.0). Код, иконки и название SoundTether собственные.
+
+## Лицензия
+
+SoundTether распространяется под лицензией GNU GPL v3.0, текст в файле [LICENSE](LICENSE). Используемые библиотеки: NAudio (MIT), Concentus (MIT/BSD), QRCoder (MIT), Jetpack Compose (Apache-2.0). VB-Cable — отдельный бесплатный драйвер VB-Audio, в репозиторий не входит.
