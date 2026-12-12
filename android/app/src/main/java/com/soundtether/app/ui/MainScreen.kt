@@ -217,15 +217,13 @@ private fun openTetherSettings(ctx: Context) {
 @Composable
 private fun Header(onOpenSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_logo), null, tint = Color.Unspecified, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(start = 2.dp)) {
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     append("Sound")
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = Ar.RedHi)); append("Tether"); pop()
                 },
-                fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
+                fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp,
             )
             Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodySmall)
         }

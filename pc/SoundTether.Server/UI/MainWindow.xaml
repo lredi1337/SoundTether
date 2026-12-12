@@ -24,21 +24,10 @@
         <!-- ═════════ Боковая панель ═════════ -->
         <Border Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="18,20,18,18">
-                <!-- логотип -->
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,22">
-                    <Viewbox Width="38" Height="38">
-                        <Canvas Width="100" Height="100">
-                            <Rectangle Width="100" Height="100" RadiusX="24" RadiusY="24" Fill="{StaticResource LogoBrush}"/>
-                            <Ellipse Canvas.Left="12.5" Canvas.Top="42.5" Width="15" Height="15" Fill="White"/>
-                            <Ellipse Canvas.Left="72.5" Canvas.Top="42.5" Width="15" Height="15" Fill="White"/>
-                            <Path Stroke="White" StrokeThickness="6.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                  Data="M20,50 H31 C37,50 37,36 43,36 C50,36 50,64 57,64 C63,64 63,50 69,50 H80"/>
-                        </Canvas>
-                    </Viewbox>
-                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock FontSize="19" FontWeight="Bold"><Run Text="Sound"/><Run Text="Tether" Foreground="{StaticResource AccentHoverBrush}"/></TextBlock>
-                        <TextBlock x:Name="TxtTagline" Style="{StaticResource Dim}" FontSize="11.5"/>
-                    </StackPanel>
+                <!-- название (только надпись, без знака) -->
+                <StackPanel DockPanel.Dock="Top" Margin="4,2,0,24">
+                    <TextBlock FontSize="23" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"><Run Text="Sound"/><Run Text="Tether" Foreground="{StaticResource AccentHoverBrush}"/></TextBlock>
+                    <TextBlock x:Name="TxtTagline" Style="{StaticResource Dim}" FontSize="11.5" Margin="1,1,0,0"/>
                 </StackPanel>
 
                 <!-- статус сервера -->
