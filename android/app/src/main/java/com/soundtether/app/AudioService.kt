@@ -133,6 +133,10 @@ class AudioService : Service() {
                 val name = intent.getStringExtra("name") ?: host
                 val mode = if (intent.getStringExtra("mode") == "mic") "mic" else "speaker"
                 val server = ServerInfo(name, host, port)
+                // Тот же режим к тому же ПК уже идёт — не рвём соединение повторным запуском.
+                val cur = AppState.state.value
+                val running = job?.isActive == true && cur.status != Status.IDLE && cur.status != Status.ERROR
+                if (running && cur.mode == mode && cur.server?.host == host && cur.server?.port == port) return START_NOT_STICKY
                 if (!goForeground(mode)) { stopSelf(); return START_NOT_STICKY }
                 startSession(server, mode)
             }
