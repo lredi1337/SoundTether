@@ -99,15 +99,20 @@ fun MainScreen(
     var scanning by remember { mutableStateOf(false) }
     var tethering by remember { mutableStateOf(false) }
     var scanTrigger by remember { mutableStateOf(0) }
+    var manualScan by remember { mutableStateOf(false) } // поиск запущен кнопкой «Обновить»
     var showAdd by remember { mutableStateOf(false) }
 
     LaunchedEffect(deepLinkServer) {
         if (deepLinkServer != null) { manual = settings.manualServers; selectedKey = deepLinkServer.key }
     }
 
-    // автообнаружение каждые ~3 с, пока экран открыт: Wi-Fi и USB-модем
-    LaunchedEffect(scanTrigger) {
+    val active = state.status != Status.IDLE && state.status != Status.ERROR
+
+    // Автообнаружение каждые ~3 с, пока экран открыт и трансляции нет (Wi-Fi и USB-модем).
+    // Во время трансляции поиск на паузе: подключение уже есть. «Обновить» запускает один поиск в любой момент.
+    LaunchedEffect(scanTrigger, active) {
         while (true) {
+            if (active && !manualScan) break
             scanning = true
             tethering = withContext(Dispatchers.IO) { Discovery.isTethering() }
             val found = Discovery.scan(context, settings.discoveryPort)
@@ -119,7 +124,9 @@ fun MainScreen(
             val tetherPc = found.firstOrNull { it.source == ServerInfo.Source.Tether }
             // Кабель надёжнее Wi-Fi: если тот же ПК виден и по USB-модему, переключаемся на модем.
             val sameViaCable = sel?.source == ServerInfo.Source.Discovered && tetherPc != null && tetherPc.id.isNotEmpty() && tetherPc.id == sel.id
-            if (!known || sameViaCable) (tetherPc ?: found.firstOrNull())?.let { selectedKey = it.key }
+            if (!active && (!known || sameViaCable)) (tetherPc ?: found.firstOrNull())?.let { selectedKey = it.key }
+            manualScan = false
+            if (active) break
             delay(2500)
         }
     }
@@ -127,7 +134,6 @@ fun MainScreen(
     val usb = ServerInfo(stringResource(R.string.usb_server), "127.0.0.1", settings.port, source = ServerInfo.Source.Usb)
     val all = (discovered + manual.filter { m -> discovered.none { it.key == m.key } } + usb)
     val selected = all.firstOrNull { it.key == selectedKey }
-    val active = state.status != Status.IDLE && state.status != Status.ERROR
     val tetherFound = discovered.any { it.source == ServerInfo.Source.Tether }
 
     Surface(Modifier.fillMaxSize(), color = Ar.Bg) {
@@ -156,8 +162,9 @@ fun MainScreen(
 
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(R.string.servers), Modifier.weight(1f))
-                if (scanning) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Ar.Dim)
-                IconButton(onClick = { scanTrigger++ }) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh), tint = Ar.Dim) }
+                // индикатор только для поиска по кнопке; фоновый поиск идёт незаметно
+                if (scanning && manualScan) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Ar.Dim)
+                IconButton(onClick = { manualScan = true; scanTrigger++ }) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh), tint = Ar.Dim) }
                 IconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, stringResource(R.string.add_manual), tint = Ar.Dim) }
             }
             ArCard(padding = 6.dp) {
