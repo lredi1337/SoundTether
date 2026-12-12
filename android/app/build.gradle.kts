@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.audiored.app"
+    namespace = "com.soundtether.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.audiored.app"
+        applicationId = "com.soundtether.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

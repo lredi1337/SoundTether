@@ -19,7 +19,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AudioRed">
+        android:theme="@style/Theme.SoundTether">
 
         <activity
             android:name=".MainActivity"
@@ -30,12 +30,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- QR-сопряжение: audiored://192.168.1.5:59110 -->
+            <!-- QR-сопряжение: soundtether://192.168.1.5:59110 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="audiored" />
+                <data android:scheme="soundtether" />
             </intent-filter>
         </activity>
 

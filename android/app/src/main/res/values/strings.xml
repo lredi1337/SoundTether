@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AudioRed</string>
+    <string name="app_name">SoundTether</string>
     <string name="notif_channel">Трансляция звука</string>
 
     <string name="mode_speaker">Динамик</string>
@@ -23,8 +23,8 @@
     <string name="st_timeout">Нет ответа от сервера</string>
 
     <string name="err_mic_permission">Нужно разрешение на запись звука, чтобы передавать микрофон.</string>
-    <string name="err_protocol">Версии AudioRed на ПК и телефоне несовместимы. Обновите обе.</string>
-    <string name="err_connect">Не удалось подключиться к %1$s:%2$d. Проверьте, что AudioRed запущен на ПК и брандмауэр разрешает подключения.</string>
+    <string name="err_protocol">Версии SoundTether на ПК и телефоне несовместимы. Обновите обе.</string>
+    <string name="err_connect">Не удалось подключиться к %1$s:%2$d. Проверьте, что SoundTether запущен на ПК и брандмауэр разрешает подключения.</string>
 
     <string name="btn_stop">Стоп</string>
     <string name="btn_mute">Mute</string>
@@ -35,7 +35,7 @@
     <string name="servers">Компьютеры</string>
     <string name="refresh">Обновить</string>
     <string name="add_manual">Добавить по IP</string>
-    <string name="searching_hint">Ищем AudioRed по Wi-Fi и USB-модему…</string>
+    <string name="searching_hint">Ищем SoundTether по Wi-Fi и USB-модему…</string>
     <string name="qr_hint">Быстрое сопряжение: на ПК нажмите «QR-код» и наведите на него камеру телефона.</string>
     <string name="qr_added">Добавлен сервер %s</string>
     <string name="usb_server">USB через adb</string>
@@ -85,9 +85,9 @@
     <string name="src_tether">USB-модем</string>
     <string name="hero_no_pc">Компьютер не выбран</string>
     <string name="hero_pick_mode">Выберите режим: динамик или микрофон</string>
-    <string name="hero_find_pc">Запустите AudioRed на ПК — он появится в списке ниже</string>
+    <string name="hero_find_pc">Запустите SoundTether на ПК — он появится в списке ниже</string>
     <string name="tether_title">Подключение по кабелю</string>
     <string name="tether_hint">Подключите телефон к ПК кабелем и включите «USB-модем». Режим разработчика не нужен: ПК найдётся сам, а звук пойдёт по проводу, без задержек Wi-Fi.</string>
-    <string name="tether_on_hint">USB-модем включён. Ищем ПК по кабелю… Убедитесь, что AudioRed на ПК запущен.</string>
+    <string name="tether_on_hint">USB-модем включён. Ищем ПК по кабелю… Убедитесь, что SoundTether на ПК запущен.</string>
     <string name="tether_btn">Открыть настройки USB-модема</string>
 </resources>

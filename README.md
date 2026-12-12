@@ -1,4 +1,4 @@
-# AudioRed
+# SoundTether
 
 Бесплатная программа без ограничений: звук с ПК на Android-телефон и микрофон телефона на ПК.
 
@@ -8,7 +8,7 @@
 - Opus (64–320 кбит/с) или PCM без сжатия, кадр 5/10/20 мс, джиттер-буфер с компенсацией дрейфа часов, Opus PLC при потерях.
 
 ```
-audiored/
+soundtether/
   pc/        — сервер для Windows (.NET 8, WPF (тёмная тема) + трей, NAudio, Concentus)
   android/   — клиент для Android 8.0+ (Kotlin, Jetpack Compose, Concentus)
   protocol/  — описание протокола (PROTOCOL.md)
@@ -20,7 +20,7 @@ audiored/
 | Что | Зачем | Где взять |
 |---|---|---|
 | .NET 8 SDK | сборка сервера | https://dotnet.microsoft.com/download/dotnet/8.0 или `winget install Microsoft.DotNet.SDK.8` |
-| .NET 8 Desktop Runtime | запуск AudioRed.exe на других ПК (если собран без `--self-contained`) | там же |
+| .NET 8 Desktop Runtime | запуск SoundTether.exe на других ПК (если собран без `--self-contained`) | там же |
 | Android Studio (или JDK 17+ и Android SDK) | сборка APK | https://developer.android.com/studio |
 | VB-Cable | виртуальный микрофон Windows | https://vb-audio.com/Cable/ — распаковать, запустить `VBCABLE_Setup_x64.exe` от администратора, перезагрузить |
 | adb (Platform-Tools) | только для подключения по USB | входит в Android SDK, или https://developer.android.com/tools/releases/platform-tools |
@@ -31,14 +31,14 @@ audiored/
 
 ```powershell
 cd pc
-dotnet build AudioRed.sln -c Release
+dotnet build SoundTether.sln -c Release
 # один exe-файл (нужен установленный .NET 8 Desktop Runtime):
-dotnet publish AudioRed.Server -c Release -o publish
+dotnet publish SoundTether.Server -c Release -o publish
 # полностью автономный exe (~70 МБ, runtime не нужен):
-dotnet publish AudioRed.Server -c Release -o publish-sc --self-contained true -p:EnableCompressionInSingleFile=true
+dotnet publish SoundTether.Server -c Release -o publish-sc --self-contained true -p:EnableCompressionInSingleFile=true
 ```
 
-Результат: `pc\publish\AudioRed.exe`.
+Результат: `pc\publish\SoundTether.exe`.
 
 ### Android
 
@@ -53,13 +53,13 @@ APK: `android\app\build\outputs\apk\debug\app-debug.apk`. Установить �
 
 ## Использование
 
-1. Запустите `AudioRed.exe` на ПК. При первом запуске программа предложит добавить правило в брандмауэр (нужны права администратора). Сеть Wi-Fi в Windows должна быть **частной**.
-2. Откройте AudioRed на телефоне (телефон и ПК в одной сети). ПК появится в списке сам. Если нет, нажмите «+» и введите IP:порт, указанные в окне программы на ПК, или нажмите «QR-код» на ПК и отсканируйте его камерой телефона.
+1. Запустите `SoundTether.exe` на ПК. При первом запуске программа предложит добавить правило в брандмауэр (нужны права администратора). Сеть Wi-Fi в Windows должна быть **частной**.
+2. Откройте SoundTether на телефоне (телефон и ПК в одной сети). ПК появится в списке сам. Если нет, нажмите «+» и введите IP:порт, указанные в окне программы на ПК, или нажмите «QR-код» на ПК и отсканируйте его камерой телефона.
 3. Нажмите **«Динамик»**, и звук ПК заиграет на телефоне. Нажмите **«Микрофон»**, и телефон станет микрофоном ПК.
 
 ### Микрофон в Discord, OBS, Zoom
 
-После установки VB-Cable AudioRed автоматически выводит звук микрофона телефона в «CABLE Input (VB-Audio Virtual Cable)».
+После установки VB-Cable SoundTether автоматически выводит звук микрофона телефона в «CABLE Input (VB-Audio Virtual Cable)».
 В нужной программе выберите устройство ввода **«CABLE Output (VB-Audio Virtual Cable)»**. Проверить можно в «Параметры → Система → Звук → Ввод»: при разговоре в телефон шкала уровня у CABLE Output должна двигаться.
 
 ### «Виртуальный динамик»
@@ -69,14 +69,14 @@ APK: `android\app\build\outputs\apk\debug\app-debug.apk`. Установить �
 1. В «Источник звука» выберите конкретное устройство и отметьте «На время трансляции делать его выводом Windows по умолчанию».
    Пока идёт трансляция, Windows выводит весь звук на это устройство, а после остановки возвращает прежнее. Если программа упала, прежнее устройство вернётся при следующем запуске.
    Устройство может быть виртуальным: VB-Cable, Voicemeeter (VAIO) или любое другое. С обычными колонками это тоже работает.
-2. Или оставьте устройство по умолчанию и включите «Приглушать звук на ПК во время трансляции». На большинстве устройств захват при этом получает полный сигнал. Проверить на своём устройстве: `dotnet run --project pc\AudioRed.SelfTest -- loopmute`.
+2. Или оставьте устройство по умолчанию и включите «Приглушать звук на ПК во время трансляции». На большинстве устройств захват при этом получает полный сигнал. Проверить на своём устройстве: `dotnet run --project pc\SoundTether.SelfTest -- loopmute`.
 
 Не выбирайте одно и то же устройство для динамика и для вывода микрофона: звук микрофона вернётся на телефон.
 
 ### USB
 
 - **adb reverse:** включите на телефоне «Отладку по USB», подключите кабель, нажмите на ПК «Подключить по USB» (или включите автоматический режим в настройках). На телефоне выберите «USB (adb reverse)». Звук идёт по TCP через кабель.
-- **USB-модем:** включите на телефоне «USB-модем». ПК и телефон окажутся в одной сети, дальше всё как по Wi-Fi.
+- **USB-модем (без режима разработчика):** подключите телефон кабелем и включите «USB-модем» (в приложении есть кнопка, которая открывает эту настройку). Телефон сам найдёт ПК в сети модема, он появится в списке с меткой «USB-модем» и будет выбран автоматически. Звук идёт по проводу по UDP, как по Wi-Fi.
 
 ### Порты
 
@@ -92,7 +92,7 @@ APK: `android\app\build\outputs\apk\debug\app-debug.apk`. Установить �
 Автоматическая самопроверка сервера, без телефона и без UI:
 
 ```powershell
-dotnet run --project pc\AudioRed.SelfTest
+dotnet run --project pc\SoundTether.SelfTest
 ```
 
 Она поднимает сервер на порту 59180 и проверяет джиттер-буфер с дрейфом 0,2% и 2% потерь, обнаружение, режим «динамик» (Opus/UDP, PCM/UDP, Opus/TCP), приём микрофона, 20 циклов Старт/Стоп без утечки потоков и отказ при неверной версии протокола. В конце она печатает «ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ».
@@ -100,11 +100,11 @@ dotnet run --project pc\AudioRed.SelfTest
 Проверка с настоящим телефоном без окна программы. Сервер печатает пинг, битрейт, буфер, потери и уровень раз в секунду:
 
 ```powershell
-dotnet run --project pc\AudioRed.SelfTest -- serve 59110 60
+dotnet run --project pc\SoundTether.SelfTest -- serve 59110 60
 # в другом окне: запустить режим на телефоне по ссылке
-adb shell am start -a android.intent.action.VIEW -d "'audiored://<IP ПК>:59110?start=speaker'" com.audiored.app
+adb shell am start -a android.intent.action.VIEW -d "'soundtether://<IP ПК>:59110?start=speaker'" com.soundtether.app
 adb reverse tcp:59110 tcp:59110
-adb shell am start -a android.intent.action.VIEW -d "'audiored://127.0.0.1:59110?start=mic'" com.audiored.app
+adb shell am start -a android.intent.action.VIEW -d "'soundtether://127.0.0.1:59110?start=mic'" com.soundtether.app
 ```
 
 Проверено на Galaxy S23 (Android 16):
@@ -119,15 +119,15 @@ adb shell am start -a android.intent.action.VIEW -d "'audiored://127.0.0.1:59110
 
 | Этап | Проверка |
 |---|---|
-| 1. Каркас | `dotnet build pc\AudioRed.sln` и `android\gradlew.bat assembleDebug` проходят без ошибок |
+| 1. Каркас | `dotnet build pc\SoundTether.sln` и `android\gradlew.bat assembleDebug` проходят без ошибок |
 | 2. ПК → телефон, PCM | В настройках телефона кодек PCM, на телефоне добавьте ПК по IP и нажмите «Динамик», на ПК включите музыку. Звук идёт на телефоне, в таблице на ПК режим «динамик», PCM, ~1536 кбит/с |
 | 3. Телефон → ПК | Нажмите «Микрофон» и говорите. На ПК движется индикатор «Уровень» в блоке микрофона и шкала CABLE Output в «Параметры → Звук → Ввод» |
 | 4. Opus, буфер, дрейф | Кодек Opus 128 кбит/с: битрейт в таблице ~130 кбит/с. Оставьте играть на час: буфер держится около заданного, щелчков нет. Выключите и включите Wi-Fi на 2 с: звук восстанавливается сам |
-| 5. Обнаружение, переподключение, фон | ПК появляется в списке без ввода IP. Закройте AudioRed на ПК и откройте снова: телефон переподключается сам. Погасите экран телефона: звук продолжается, в уведомлении есть «Стоп» и громкость |
-| 6. USB, трей, автозапуск | «Подключить по USB» → на телефоне «USB (adb reverse)» → звук идёт при выключенном Wi-Fi. Закрытие окна сворачивает в трей. Галочка автозапуска добавляет `HKCU\...\Run\AudioRed` |
+| 5. Обнаружение, переподключение, фон | ПК появляется в списке без ввода IP. Закройте SoundTether на ПК и откройте снова: телефон переподключается сам. Погасите экран телефона: звук продолжается, в уведомлении есть «Стоп» и громкость |
+| 6. USB, трей, автозапуск | «Подключить по USB» → на телефоне «USB (adb reverse)» → звук идёт при выключенном Wi-Fi. Закрытие окна сворачивает в трей. Галочка автозапуска добавляет `HKCU\...\Run\SoundTether` |
 | 7. Доп. функции | Кнопка «QR-код» на ПК и сканирование камерой телефона добавляют сервер. Два телефона одновременно в режиме динамика оба играют |
 
-Настройки ПК хранятся в `%APPDATA%\AudioRed\settings.json`, журнал ошибок в `%APPDATA%\AudioRed\error.log`.
+Настройки ПК хранятся в `%APPDATA%\SoundTether\settings.json`, журнал ошибок в `%APPDATA%\SoundTether\error.log`. Раньше программа называлась AudioRed: при первом запуске настройки переносятся из `%APPDATA%\AudioRed` (старая папка остаётся), запись автозапуска заменяется, а правило брандмауэра программа предложит создать заново, потому что у exe новое имя.
 
 ## Ограничения и заметки
 
@@ -137,4 +137,4 @@ adb shell am start -a android.intent.action.VIEW -d "'audiored://127.0.0.1:59110
 
 ## Лицензии сторонних библиотек
 
-NAudio (MIT), Concentus (BSD-3, порт libopus), QRCoder (MIT), AndroidX и Jetpack Compose (Apache 2.0). Код, иконки и название AudioRed собственные.
+NAudio (MIT), Concentus (BSD-3, порт libopus), QRCoder (MIT), AndroidX и Jetpack Compose (Apache 2.0). Код, иконки и название SoundTether собственные.

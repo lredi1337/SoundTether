@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "AudioRed"
+rootProject.name = "SoundTether"
 include(":app")

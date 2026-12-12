@@ -1,10 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="30" android:translateY="30">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M6,18h8l10,-9v30l-10,-9h-8z"/>
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.6" android:strokeLineCap="round" android:fillColor="#00000000"
-            android:pathData="M30,18a8,8 0 0 1 0,12"/>
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.6" android:strokeLineCap="round" android:fillColor="#00000000"
-            android:pathData="M35.2,12.4a16,16 0 0 1 0,23.2"/>
+    <!-- знак помещается в безопасную зону адаптивной иконки (круг 66dp) -->
+    <group android:translateX="22" android:translateY="22" android:scaleX="0.64" android:scaleY="0.64">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M12.5,50a7.5,7.5 0 1 0 15,0a7.5,7.5 0 1 0 -15,0z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M72.5,50a7.5,7.5 0 1 0 15,0a7.5,7.5 0 1 0 -15,0z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.5" android:strokeLineCap="round" android:fillColor="#00000000"
+            android:pathData="M30,50C36,30 44,30 50,50S64,70 70,50"/>
     </group>
 </vector>

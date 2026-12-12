@@ -1,9 +1,16 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#FFD32F2F" android:pathData="M11,0h26a11,11 0 0 1 11,11v26a11,11 0 0 1 -11,11h-26a11,11 0 0 1 -11,-11v-26a11,11 0 0 1 11,-11z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M8.6,19.2h6.8l8.6,-7.7v25l-8.6,-7.7h-6.8z"/>
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M28.3,19.2a7.3,7.3 0 0 1 0,9.6"/>
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M32.2,14a14.6,14.6 0 0 1 0,20"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="100" android:viewportHeight="100">
+    <!-- Логотип SoundTether «Связь»: два устройства и звуковая волна между ними -->
+    <path android:pathData="M24,0h52a24,24 0 0 1 24,24v52a24,24 0 0 1 -24,24h-52a24,24 0 0 1 -24,-24v-52a24,24 0 0 1 24,-24z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="100" android:endY="100"
+                android:startColor="#FFF04B46" android:endColor="#FFB71C1C"/>
+        </aapt:attr>
+    </path>
+    <group>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M12.5,50a7.5,7.5 0 1 0 15,0a7.5,7.5 0 1 0 -15,0z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M72.5,50a7.5,7.5 0 1 0 15,0a7.5,7.5 0 1 0 -15,0z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.5" android:strokeLineCap="round" android:fillColor="#00000000"
+            android:pathData="M30,50C36,30 44,30 50,50S64,70 70,50"/>
+    </group>
 </vector>

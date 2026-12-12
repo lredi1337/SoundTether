@@ -22,8 +22,8 @@
     <string name="st_timeout">No response from server</string>
 
     <string name="err_mic_permission">Audio recording permission is required to send the microphone.</string>
-    <string name="err_protocol">AudioRed versions on PC and phone are incompatible. Update both.</string>
-    <string name="err_connect">Could not connect to %1$s:%2$d. Make sure AudioRed is running on the PC and the firewall allows connections.</string>
+    <string name="err_protocol">SoundTether versions on PC and phone are incompatible. Update both.</string>
+    <string name="err_connect">Could not connect to %1$s:%2$d. Make sure SoundTether is running on the PC and the firewall allows connections.</string>
 
     <string name="btn_stop">Stop</string>
     <string name="btn_mute">Mute</string>
@@ -34,7 +34,7 @@
     <string name="servers">Computers</string>
     <string name="refresh">Refresh</string>
     <string name="add_manual">Add by IP</string>
-    <string name="searching_hint">Looking for AudioRed over Wi-Fi and USB tethering…</string>
+    <string name="searching_hint">Looking for SoundTether over Wi-Fi and USB tethering…</string>
     <string name="qr_hint">Quick pairing: click \"QR code\" on the PC and point the phone camera at it.</string>
     <string name="qr_added">Server %s added</string>
     <string name="usb_server">USB via adb</string>
@@ -84,9 +84,9 @@
     <string name="src_tether">USB tethering</string>
     <string name="hero_no_pc">No PC selected</string>
     <string name="hero_pick_mode">Pick a mode: speaker or microphone</string>
-    <string name="hero_find_pc">Start AudioRed on the PC — it will show up in the list below</string>
+    <string name="hero_find_pc">Start SoundTether on the PC — it will show up in the list below</string>
     <string name="tether_title">Wired connection</string>
     <string name="tether_hint">Connect the phone to the PC with a cable and turn on \"USB tethering\". No developer mode needed: the PC is found automatically and audio goes over the wire, without Wi-Fi delays.</string>
-    <string name="tether_on_hint">USB tethering is on. Looking for the PC over the cable… Make sure AudioRed is running on the PC.</string>
+    <string name="tether_on_hint">USB tethering is on. Looking for the PC over the cable… Make sure SoundTether is running on the PC.</string>
     <string name="tether_btn">Open USB tethering settings</string>
 </resources>
