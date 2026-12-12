@@ -1,6 +1,14 @@
 package com.audiored.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,16 +57,22 @@ private val bitrates = listOf(64, 96, 128, 160, 192, 256, 320)
 
 @Composable
 fun SettingsScreen(s: Settings, onBack: () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = Ar.Bg) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Ar.Card).border(1.dp, Ar.Line, RoundedCornerShape(13.dp))
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Ar.Text, modifier = Modifier.size(21.dp)) }
+                Spacer(Modifier.width(14.dp))
                 Text(stringResource(R.string.settings), fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
-            Text(stringResource(R.string.settings_apply_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.settings_apply_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
 
             Section(stringResource(R.string.sec_quality)) {
                 var codec by remember { mutableStateOf(s.codec) }
@@ -67,7 +81,7 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
                     var br by remember { mutableIntStateOf(bitrates.indexOfFirst { it >= s.bitrateKbps }.coerceAtLeast(0)) }
                     Text(stringResource(R.string.bitrate) + ": ${bitrates[br]} " + stringResource(R.string.kbps))
                     Slider(value = br.toFloat(), onValueChange = { br = it.roundToInt(); s.bitrateKbps = bitrates[br] },
-                        valueRange = 0f..(bitrates.size - 1).toFloat(), steps = bitrates.size - 2)
+                        valueRange = 0f..(bitrates.size - 1).toFloat(), steps = bitrates.size - 2, colors = arSliderColors())
                 }
                 var frame by remember { mutableIntStateOf(s.frameMs) }
                 Chips(stringResource(R.string.frame_size), listOf(5, 10, 20).map { it.toString() to "$it ms" }, frame.toString()) {
@@ -83,7 +97,7 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
             Section(stringResource(R.string.sec_speaker)) {
                 var buf by remember { mutableFloatStateOf(s.bufferMs.toFloat()) }
                 Text(stringResource(R.string.buffer) + ": ${buf.roundToInt()} ms")
-                Slider(value = buf, onValueChange = { buf = it; s.bufferMs = (it / 10).roundToInt() * 10 }, valueRange = 20f..300f)
+                Slider(value = buf, onValueChange = { buf = it; s.bufferMs = (it / 10).roundToInt() * 10 }, valueRange = 20f..300f, colors = arSliderColors())
                 Row {
                     Text(stringResource(R.string.buffer_min), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     Text(stringResource(R.string.buffer_stable), style = MaterialTheme.typography.bodySmall)
@@ -92,7 +106,7 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
                 SwitchRow(stringResource(R.string.stereo), stereo) { stereo = it; s.speakerStereo = it }
                 var vol by remember { mutableFloatStateOf(s.volume) }
                 Text(stringResource(R.string.volume) + ": ${(vol * 100).roundToInt()}%")
-                Slider(value = vol, onValueChange = { vol = it; s.volume = it })
+                Slider(value = vol, onValueChange = { vol = it; s.volume = it }, colors = arSliderColors())
                 var noisy by remember { mutableStateOf(s.muteOnHeadphonesUnplug) }
                 SwitchRow(stringResource(R.string.mute_on_unplug), noisy) { noisy = it; s.muteOnHeadphonesUnplug = it }
             }
@@ -113,20 +127,20 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
                 SwitchRow(stringResource(R.string.stereo), stereo) { stereo = it; s.micStereo = it }
                 var gain by remember { mutableFloatStateOf(s.micGainDb) }
                 Text(stringResource(R.string.gain) + ": ${if (gain > 0) "+" else ""}${gain.roundToInt()} dB")
-                Slider(value = gain, onValueChange = { gain = it.roundToInt().toFloat(); s.micGainDb = gain }, valueRange = -20f..30f)
+                Slider(value = gain, onValueChange = { gain = it.roundToInt().toFloat(); s.micGainDb = gain }, valueRange = -20f..30f, colors = arSliderColors())
             }
 
             Section(stringResource(R.string.sec_connection)) {
                 var port by remember { mutableStateOf(s.port.toString()) }
                 OutlinedTextField(
                     value = port, onValueChange = { v -> port = v.filter(Char::isDigit).take(5); port.toIntOrNull()?.takeIf { it in 1024..65535 }?.let { s.port = it } },
-                    label = { Text(stringResource(R.string.port)) }, singleLine = true,
+                    label = { Text(stringResource(R.string.port)) }, singleLine = true, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
                 var dport by remember { mutableStateOf(s.discoveryPort.toString()) }
                 OutlinedTextField(
                     value = dport, onValueChange = { v -> dport = v.filter(Char::isDigit).take(5); dport.toIntOrNull()?.takeIf { it in 1024..65535 }?.let { s.discoveryPort = it } },
-                    label = { Text(stringResource(R.string.discovery_port)) }, singleLine = true,
+                    label = { Text(stringResource(R.string.discovery_port)) }, singleLine = true, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
                 var rec by remember { mutableStateOf(s.autoReconnect) }
@@ -139,34 +153,43 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            content()
-        }
+    SectionLabel(title, Modifier.padding(top = 8.dp))
+    ArCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 
+/** Сегментный переключатель вариантов. */
 @Composable
 private fun Chips(label: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Text(label)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(label, fontSize = 14.sp)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ar.Bg).border(1.dp, Ar.Line, RoundedCornerShape(14.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         options.forEach { (key, text) ->
-            FilterChip(selected = key == selected, onClick = { onSelect(key) }, label = { Text(text, fontSize = 13.sp) })
+            val on = key == selected
+            Box(
+                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(if (on) Ar.Red else Color.Transparent)
+                    .clickable { onSelect(key) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text, fontSize = 12.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Color.White else Ar.Dim, maxLines = 1)
+            }
         }
     }
 }
 
 @Composable
 private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-        Text(text, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, modifier = Modifier.weight(1f), fontSize = 14.sp)
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = onChange, colors = arSwitchColors())
     }
 }
 
 @Composable
 private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.bodySmall)
 }

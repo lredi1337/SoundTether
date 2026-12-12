@@ -11,6 +11,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 
 data class ServerInfo(
@@ -20,7 +21,7 @@ data class ServerInfo(
     val id: String = "",
     val source: Source = Source.Discovered,
 ) {
-    enum class Source { Discovered, Manual, Usb }
+    enum class Source { Discovered, Tether, Manual, Usb }
     val key get() = "$host:$port"
 }
 
@@ -41,6 +42,12 @@ object Discovery {
                 for (addr in broadcastAddresses(context)) {
                     try { sock.send(DatagramPacket(req, req.size, addr, discoveryPort)) } catch (_: Exception) {}
                 }
+                // USB-модем: интерфейс rndis/ncm не виден в ConnectivityManager, а broadcast в нём
+                // доходит не везде — поэтому дополнительно опрашиваем каждый адрес подсети (/24 = 254 пакета).
+                val tether = tetherSubnets()
+                for (t in tether) for (host in t.hosts()) {
+                    try { sock.send(DatagramPacket(req, req.size, host, discoveryPort)) } catch (_: Exception) {}
+                }
                 val buf = ByteArray(2048)
                 val deadline = System.currentTimeMillis() + listenMs
                 while (isActive && System.currentTimeMillis() < deadline) {
@@ -50,11 +57,13 @@ object Discovery {
                         val o = JSONObject(String(p.data, 0, p.length, Charsets.UTF_8))
                         if (o.optString("t") != "server") continue
                         val host = p.address.hostAddress ?: continue
+                        val viaTether = tether.any { it.contains(p.address) }
                         val info = ServerInfo(
                             name = o.optString("name", host),
                             host = host,
                             port = o.optInt("port", Proto.DEFAULT_PORT),
                             id = o.optString("id"),
+                            source = if (viaTether) ServerInfo.Source.Tether else ServerInfo.Source.Discovered,
                         )
                         found[info.key] = info
                     } catch (_: Exception) {}
@@ -66,6 +75,45 @@ object Discovery {
         }
         found.values.toList()
     }
+
+    /** Подсеть IPv4 на интерфейсе телефона. */
+    class Subnet(val iface: String, private val ip: Int, private val prefix: Int) {
+        private val mask = if (prefix == 0) 0 else -1 shl (32 - prefix)
+        fun contains(a: InetAddress): Boolean {
+            val b = (a as? Inet4Address)?.address ?: return false
+            return (toInt(b) and mask) == (ip and mask)
+        }
+        fun hosts(): List<InetAddress> {
+            if (prefix < 24) return listOf(toAddr(ip or mask.inv())) // слишком большая сеть — только broadcast
+            val net = ip and mask
+            val n = mask.inv()
+            return (1 until n).map { net or it }.filter { it != ip }.map(::toAddr) + toAddr(net or n)
+        }
+    }
+
+    private fun toInt(b: ByteArray) = b.fold(0) { acc, x -> (acc shl 8) or (x.toInt() and 0xFF) }
+    private fun toAddr(v: Int) = InetAddress.getByAddress(byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte()))
+
+    private val TETHER_PREFIXES = listOf("rndis", "ncm", "usb", "eth", "rmnet_usb")
+
+    /** Подсети USB-модема (телефон раздаёт интернет по кабелю). */
+    fun tetherSubnets(): List<Subnet> {
+        val out = mutableListOf<Subnet>()
+        try {
+            for (ni in NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()) {
+                val name = ni.name ?: continue
+                if (!ni.isUp || ni.isLoopback || TETHER_PREFIXES.none { name.startsWith(it) }) continue
+                for (ia in ni.interfaceAddresses) {
+                    val a = ia.address as? Inet4Address ?: continue
+                    out.add(Subnet(name, toInt(a.address), ia.networkPrefixLength.toInt()))
+                }
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    /** Включён ли сейчас USB-модем. */
+    fun isTethering(): Boolean = tetherSubnets().isNotEmpty()
 
     private fun broadcastAddresses(context: Context): List<InetAddress> {
         val list = mutableListOf<InetAddress>(InetAddress.getByName("255.255.255.255"))
@@ -83,6 +131,13 @@ object Discovery {
                     val bytes = byteArrayOf((bc ushr 24).toByte(), (bc ushr 16).toByte(), (bc ushr 8).toByte(), bc.toByte())
                     list.add(InetAddress.getByAddress(bytes))
                 }
+            }
+        } catch (_: Exception) {}
+        // все поднятые интерфейсы, включая те, что не числятся «сетями» Android (модем, точка доступа)
+        try {
+            for (ni in NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()) {
+                if (!ni.isUp || ni.isLoopback) continue
+                for (ia in ni.interfaceAddresses) ia.broadcast?.let { list.add(it) }
             }
         } catch (_: Exception) {}
         return list.distinct()

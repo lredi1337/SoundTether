@@ -35,13 +35,13 @@
     <string name="servers">Компьютеры</string>
     <string name="refresh">Обновить</string>
     <string name="add_manual">Добавить по IP</string>
-    <string name="searching_hint">Ищем AudioRed в сети… Если ПК не находится, добавьте его по IP или подключитесь по USB.</string>
+    <string name="searching_hint">Ищем AudioRed по Wi-Fi и USB-модему…</string>
     <string name="qr_hint">Быстрое сопряжение: на ПК нажмите «QR-код» и наведите на него камеру телефона.</string>
     <string name="qr_added">Добавлен сервер %s</string>
-    <string name="usb_server">USB (adb reverse)</string>
+    <string name="usb_server">USB через adb</string>
     <string name="src_wifi">в сети</string>
     <string name="src_manual">вручную</string>
-    <string name="src_usb">кабель, нажмите «Подключить по USB» на ПК</string>
+    <string name="src_usb">для разработчиков: «Подключить по USB» на ПК</string>
     <string name="delete">Удалить</string>
     <string name="ip_address">IP-адрес ПК</string>
     <string name="port">Порт</string>
@@ -64,7 +64,7 @@
     <string name="frame_size">Размер кадра</string>
     <string name="transport">Транспорт звука</string>
     <string name="auto">Авто</string>
-    <string name="transport_hint">Авто: UDP по Wi-Fi, TCP для USB (adb reverse пробрасывает только TCP).</string>
+    <string name="transport_hint">Авто: UDP по Wi-Fi и USB-модему, TCP для adb (adb reverse пробрасывает только TCP).</string>
     <string name="sec_speaker">Динамик (ПК → телефон)</string>
     <string name="buffer_min">минимальная задержка</string>
     <string name="buffer_stable">стабильно</string>
@@ -80,4 +80,14 @@
     <string name="sec_connection">Подключение</string>
     <string name="discovery_port">Порт обнаружения</string>
     <string name="auto_reconnect">Переподключаться при обрыве</string>
+    <string name="tagline">звук ПК ⇄ телефон</string>
+    <string name="sec_mode">Режим</string>
+    <string name="src_tether">USB-модем</string>
+    <string name="hero_no_pc">Компьютер не выбран</string>
+    <string name="hero_pick_mode">Выберите режим: динамик или микрофон</string>
+    <string name="hero_find_pc">Запустите AudioRed на ПК — он появится в списке ниже</string>
+    <string name="tether_title">Подключение по кабелю</string>
+    <string name="tether_hint">Подключите телефон к ПК кабелем и включите «USB-модем». Режим разработчика не нужен: ПК найдётся сам, а звук пойдёт по проводу, без задержек Wi-Fi.</string>
+    <string name="tether_on_hint">USB-модем включён. Ищем ПК по кабелю… Убедитесь, что AudioRed на ПК запущен.</string>
+    <string name="tether_btn">Открыть настройки USB-модема</string>
 </resources>
