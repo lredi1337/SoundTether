@@ -41,6 +41,32 @@ if (args.Length >= 1 && args[0] == "serve")
     return 0;
 }
 
+// Режим «loopmute»: доходит ли звук до WASAPI Loopback, когда устройство вывода выключено (Mute).
+if (args.Length >= 1 && args[0] == "loopmute")
+{
+    using var w = new DeviceWatcher();
+    using var en = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+    using var dev = en.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+    var vol = dev.AudioEndpointVolume;
+    Console.WriteLine($"device: {dev.FriendlyName}, volume {vol.MasterVolumeLevelScalar:0.00}, hw support {vol.HardwareSupport}");
+    bool wasMuted = vol.Mute;
+    using var src = new LoopbackSource(null, w);
+    float peak = 0;
+    src.Audio += (buf, n) => { for (int i = 0; i < n * 2; i++) peak = Math.Max(peak, Math.Abs(buf[i])); };
+    src.Start();
+    await Task.Delay(1500);
+    foreach (var mute in new[] { false, true, false })
+    {
+        vol.Mute = mute;
+        await Task.Delay(300);
+        peak = 0;
+        await Task.Delay(1500);
+        Console.WriteLine($"mute={mute}: peak {peak:0.0000} ({(peak > 0 ? 20 * Math.Log10(peak) : -999):0} dB)");
+    }
+    vol.Mute = wasMuted;
+    return 0;
+}
+
 int failed = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "  OK   " : "  FAIL ") + what); if (!ok) failed++; }
 
