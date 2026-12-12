@@ -8,7 +8,7 @@ public static class Autostart
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string Name = "AudioRed";
 
-    public static string ExePath => Environment.ProcessPath ?? Application.ExecutablePath;
+    public static string ExePath => Environment.ProcessPath ?? System.Windows.Forms.Application.ExecutablePath;
 
     public static void Set(bool enable)
     {

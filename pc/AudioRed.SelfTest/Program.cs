@@ -41,6 +41,56 @@ if (args.Length >= 1 && args[0] == "serve")
     return 0;
 }
 
+// Режим «ui»: создать главное окно в консоли (видны исключения и аварийные трассы), снять его в PNG.
+if (args.Length >= 1 && args[0] == "ui")
+{
+    int code = 0;
+    var th = new Thread(() =>
+    {
+        try
+        {
+            var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+            app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/AudioRed;component/UI/Theme.xaml"),
+            });
+            Console.WriteLine("theme ok");
+            var w = new AudioRed.Server.UI.MainWindow(new AppSettings { Port = 59190, DiscoveryPort = 59191, NoSave = true, AutoStartServer = false, FirewallPrompted = true }, false);
+            Console.WriteLine("window ok");
+            if (args.Length >= 2)
+            {
+                w.WindowStartupLocation = System.Windows.WindowStartupLocation.Manual;
+                w.Left = -4000; w.Top = 0; w.ShowActivated = false;
+                w.Show();
+                void Shot(string nav, string file)
+                {
+                    ((System.Windows.Controls.RadioButton)w.FindName(nav)).IsChecked = true;
+                    w.UpdateLayout();
+                    w.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    var root = (System.Windows.FrameworkElement)w.Content;
+                    var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root);
+                    var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+                    bmp.Render(root);
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                    using var fs = System.IO.File.Create(System.IO.Path.Combine(args[1], file));
+                    enc.Save(fs);
+                }
+                Shot("NavSettings", "ui-settings.png");
+                Shot("NavLog", "ui-log.png");
+                Shot("NavHome", "ui-home.png");
+                w.Close();
+                Console.WriteLine("shots ok");
+            }
+        }
+        catch (Exception ex) { Console.WriteLine(ex); code = 1; }
+    });
+    th.SetApartmentState(ApartmentState.STA);
+    th.Start();
+    th.Join();
+    return code;
+}
+
 // Режим «loopmute»: доходит ли звук до WASAPI Loopback, когда устройство вывода выключено (Mute).
 if (args.Length >= 1 && args[0] == "loopmute")
 {

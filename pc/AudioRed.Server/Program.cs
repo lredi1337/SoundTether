@@ -1,3 +1,5 @@
+using System.IO;
+using System.Windows;
 using AudioRed.Server.UI;
 
 namespace AudioRed.Server;
@@ -8,28 +10,36 @@ static class Program
     static int Main(string[] args)
     {
         using var mutex = new Mutex(true, @"Local\AudioRed.Server.SingleInstance", out bool first);
-        if (!first)
-        {
-            MessageBox.Show(L.T("already.running"), "AudioRed", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return 1;
-        }
-
         var settings = AppSettings.Load();
         L.Language = settings.Language;
 
-        ApplicationConfiguration.Initialize();
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) => LogCrash(e.Exception);
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/AudioRed;component/UI/Theme.xaml"),
+        });
+        app.DispatcherUnhandledException += (_, e) => { LogCrash(e.Exception); e.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
 
-        bool hidden = args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
-        var form = new MainForm(settings, hidden);
-        if (hidden)
+        if (!first)
         {
-            form.Init();
-            Application.Run();
+            Dialog.Show(null, L.T("already.running"), DialogKind.Info);
+            return 1;
         }
-        else Application.Run(form);
+
+        bool hidden = args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+        MainWindow window;
+        try { window = new MainWindow(settings, hidden); }
+        catch (Exception ex)
+        {
+            LogCrash(ex);
+            System.Windows.MessageBox.Show(L.T("err.startup") + "\n\n" + ex.Message + "\n\n" + Path.Combine(AppSettings.Dir, "error.log"), "AudioRed",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return 2;
+        }
+        if (hidden) window.Init();
+        else window.Show();
+        app.Run();
         return 0;
     }
 

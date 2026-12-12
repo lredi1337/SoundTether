@@ -9,7 +9,7 @@
 
 ```
 audiored/
-  pc/        — сервер для Windows (.NET 8, WinForms, NAudio, Concentus)
+  pc/        — сервер для Windows (.NET 8, WPF (тёмная тема) + трей, NAudio, Concentus)
   android/   — клиент для Android 8.0+ (Kotlin, Jetpack Compose, Concentus)
   protocol/  — описание протокола (PROTOCOL.md)
   tools/     — вспомогательные скрипты (иконка)
@@ -112,6 +112,7 @@ adb shell am start -a android.intent.action.VIEW -d "'audiored://127.0.0.1:59110
 | Подключение | Результат |
 |---|---|
 | USB-модем, динамик, Opus 128k/UDP | ~143 кбит/с, пинг 0–16 мс, буфер 35–70 мс (цель 40), потерь 0, AudioTrack с FLAG_LOW_LATENCY |
+| Wi-Fi (ПК и телефон в одной сети 192.168.1.x), динамик, Opus 128k/UDP | ~139 кбит/с, пинг ~15 мс, буфер ~77 мс, потерь 0 |
 | adb reverse, динамик, Opus/TCP | ~143 кбит/с, буфер 60–80 мс, потерь 0 |
 | adb reverse, микрофон, Opus/TCP | буфер ~40 мс, ratio 0.9998–1.0003, уровень на ПК совпадает с уровнем на телефоне |
 | Перезапуск сервера | телефон переподключается сам |
