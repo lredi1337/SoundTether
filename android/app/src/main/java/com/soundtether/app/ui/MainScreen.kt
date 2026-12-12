@@ -255,11 +255,12 @@ private fun StatusHero(state: UiState, selected: ServerInfo?, settings: Settings
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(10.dp)) {
-                drawCircle(color.copy(alpha = 0.25f), radius = size.minDimension)
-                drawCircle(color, radius = size.minDimension / 2)
+            // ореол и точка целиком внутри своей области, иначе края обрезаются
+            Canvas(Modifier.size(18.dp)) {
+                drawCircle(color.copy(alpha = 0.22f), radius = size.minDimension / 2)
+                drawCircle(color, radius = size.minDimension * 0.26f)
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Text(text, fontWeight = FontWeight.SemiBold, color = color, fontSize = 14.sp)
         }
 
