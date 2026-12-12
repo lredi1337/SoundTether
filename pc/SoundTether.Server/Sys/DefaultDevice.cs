@@ -59,6 +59,23 @@ public static class DefaultDevice
         finally { if (obj != null) Marshal.ReleaseComObject(obj); }
     }
 
+    /// <summary>Сделать устройство (вывода или записи) устройством по умолчанию для всех ролей, включая «связь».</summary>
+    public static bool SetDefaultAllRoles(string deviceId)
+    {
+        object? obj = null;
+        try
+        {
+            obj = new CPolicyConfigClient();
+            var pc = (IPolicyConfig)obj;
+            int a = pc.SetDefaultEndpoint(deviceId, Role.Console);
+            int b = pc.SetDefaultEndpoint(deviceId, Role.Multimedia);
+            int c = pc.SetDefaultEndpoint(deviceId, Role.Communications);
+            return a >= 0 && b >= 0 && c >= 0;
+        }
+        catch { return false; }
+        finally { if (obj != null) Marshal.ReleaseComObject(obj); }
+    }
+
     public static bool IsActive(string deviceId)
     {
         try

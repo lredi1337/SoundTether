@@ -117,6 +117,19 @@ if (args.Length >= 1 && args[0] == "loopmute")
     return 0;
 }
 
+// Режим «defaultmic <часть имени>»: сделать устройство записи микрофоном Windows по умолчанию (все роли).
+if (args.Length >= 2 && args[0] == "defaultmic")
+{
+    using var en = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+    var dev = en.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Capture, NAudio.CoreAudioApi.DeviceState.Active)
+        .FirstOrDefault(d => d.FriendlyName.Contains(args[1], StringComparison.OrdinalIgnoreCase));
+    if (dev == null) { Console.WriteLine("нет устройства записи: " + args[1]); return 1; }
+    bool ok = SoundTether.Server.Sys.DefaultDevice.SetDefaultAllRoles(dev.ID);
+    foreach (var role in new[] { NAudio.CoreAudioApi.Role.Console, NAudio.CoreAudioApi.Role.Multimedia, NAudio.CoreAudioApi.Role.Communications })
+        Console.WriteLine($"{role}: {en.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Capture, role).FriendlyName}");
+    return ok ? 0 : 1;
+}
+
 // Режим «cable»: «телефон» шлёт тон 440 Гц в режиме микрофона → сервер выводит его (Авто = VB-Cable)
 // → проверяем, что тон слышен на записывающем устройстве CABLE Output.
 if (args.Length >= 1 && args[0] == "cable")
