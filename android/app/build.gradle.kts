@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -18,11 +19,24 @@ android {
         versionName = "1.0"
     }
 
+    // Ключ релиза хранится вне репозитория: файл из SOUNDTETHER_SIGNING или ~/.soundtether-signing/keystore.properties
+    // (storeFile, storePassword, keyAlias, keyPassword). Без него релиз подписывается отладочным ключом.
+    val signingFile = (System.getenv("SOUNDTETHER_SIGNING")?.let { file(it) }
+        ?: File(System.getProperty("user.home"), ".soundtether-signing/keystore.properties"))
+    val releaseSigning = if (signingFile.isFile) {
+        val p = Properties().apply { signingFile.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = file(p.getProperty("storeFile"))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword")
+        }
+    } else null
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Для удобства релизная сборка подписывается отладочным ключом; для публикации замените на свой.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
         }
     }
 

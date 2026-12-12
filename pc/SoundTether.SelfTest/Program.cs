@@ -70,6 +70,11 @@ if (args.Length >= 1 && args[0] == "ui")
                     var root = (System.Windows.FrameworkElement)w.Content;
                     var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root);
                     var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+                    // фон окна: без него у снимка вне экрана прозрачная (белая) область содержимого
+                    var bg = new System.Windows.Media.DrawingVisual();
+                    using (var dc = bg.RenderOpen())
+                        dc.DrawRectangle(w.Background ?? System.Windows.Media.Brushes.Black, null, new System.Windows.Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                    bmp.Render(bg);
                     bmp.Render(root);
                     var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
                     enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
