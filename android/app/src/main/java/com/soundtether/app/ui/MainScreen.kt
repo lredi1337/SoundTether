@@ -107,12 +107,15 @@ fun MainScreen(
     }
 
     val active = state.status != Status.IDLE && state.status != Status.ERROR
+    // ПК, с которым сейчас идёт трансляция (экран могли открыть, когда она уже шла)
+    val live = state.server.takeIf { active }
+    LaunchedEffect(live?.key) { live?.let { selectedKey = it.key } }
 
-    // Автообнаружение каждые ~3 с, пока экран открыт и трансляции нет (Wi-Fi и USB-модем).
-    // Во время трансляции поиск на паузе: подключение уже есть. «Обновить» запускает один поиск в любой момент.
+    // Автообнаружение каждые ~3 с, пока экран открыт (Wi-Fi и USB-модем).
+    // Во время трансляции поиск на паузе, как только список заполнен. «Обновить» запускает один поиск в любой момент.
     LaunchedEffect(scanTrigger, active) {
         while (true) {
-            if (active && !manualScan) break
+            if (active && !manualScan && discovered.isNotEmpty()) break
             scanning = true
             tethering = withContext(Dispatchers.IO) { Discovery.isTethering() }
             val found = Discovery.scan(context, settings.discoveryPort)
@@ -126,14 +129,16 @@ fun MainScreen(
             val sameViaCable = sel?.source == ServerInfo.Source.Discovered && tetherPc != null && tetherPc.id.isNotEmpty() && tetherPc.id == sel.id
             if (!active && (!known || sameViaCable)) (tetherPc ?: found.firstOrNull())?.let { selectedKey = it.key }
             manualScan = false
-            if (active) break
+            if (active && discovered.isNotEmpty()) break
             delay(2500)
         }
     }
 
     val usb = ServerInfo(stringResource(R.string.usb_server), "127.0.0.1", settings.port, source = ServerInfo.Source.Usb)
-    val all = (discovered + manual.filter { m -> discovered.none { it.key == m.key } } + usb)
-    val selected = all.firstOrNull { it.key == selectedKey }
+    val liveExtra = live?.takeIf { l -> l.host != usb.host && discovered.none { it.key == l.key } && manual.none { it.key == l.key } }
+    val all = (discovered + listOfNotNull(liveExtra) + manual.filter { m -> discovered.none { it.key == m.key } } + usb)
+    val selected = all.firstOrNull { it.key == (live?.key ?: selectedKey) }
+    val showSearching = discovered.isEmpty() && liveExtra == null
     val tetherFound = discovered.any { it.source == ServerInfo.Source.Tether }
 
     Surface(Modifier.fillMaxSize(), color = Ar.Bg) {
@@ -168,7 +173,7 @@ fun MainScreen(
                 IconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, stringResource(R.string.add_manual), tint = Ar.Dim) }
             }
             ArCard(padding = 6.dp) {
-                if (discovered.isEmpty()) {
+                if (showSearching) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Ar.Red)
                         Spacer(Modifier.width(12.dp))
@@ -176,7 +181,7 @@ fun MainScreen(
                     }
                 }
                 all.forEachIndexed { i, s ->
-                    if (i > 0 || discovered.isEmpty()) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(Ar.Line))
+                    if (i > 0 || showSearching) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(Ar.Line))
                     ServerRow(
                         s, selected = s.key == selectedKey,
                         onClick = { selectedKey = s.key; settings.lastServerKey = s.key },
