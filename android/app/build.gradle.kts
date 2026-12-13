@@ -25,13 +25,18 @@ android {
         ?: File(System.getProperty("user.home"), ".soundtether-signing/keystore.properties"))
     val releaseSigning = if (signingFile.isFile) {
         val p = Properties().apply { signingFile.inputStream().use { load(it) } }
-        signingConfigs.create("release") {
-            storeFile = file(p.getProperty("storeFile"))
+        val store = p.getProperty("storeFile")
+        if (store == null) { logger.warn("SoundTether: в $signingFile нет storeFile — релиз будет подписан отладочным ключом"); null }
+        else signingConfigs.create("release") {
+            storeFile = file(store)
             storePassword = p.getProperty("storePassword")
             keyAlias = p.getProperty("keyAlias")
             keyPassword = p.getProperty("keyPassword")
         }
-    } else null
+    } else {
+        if (System.getenv("SOUNDTETHER_SIGNING") != null) logger.warn("SoundTether: файл $signingFile не найден — релиз будет подписан отладочным ключом")
+        null
+    }
 
     buildTypes {
         release {

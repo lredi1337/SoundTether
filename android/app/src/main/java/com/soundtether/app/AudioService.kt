@@ -87,6 +87,7 @@ class AudioService : Service() {
         const val ACTION_TOGGLE_MUTE = "com.soundtether.MUTE"
         private const val CHANNEL = "soundtether"
         private const val NOTIF_ID = 1
+        private const val RECONNECT_GIVE_UP_MS = 5 * 60_000L
 
         fun start(ctx: Context, server: ServerInfo, mode: String) {
             val i = Intent(ctx, AudioService::class.java).setAction(ACTION_START)
@@ -102,7 +103,9 @@ class AudioService : Service() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var job: Job? = null
+    @Volatile private var job: Job? = null
+    /** Идущая остановка: новый запуск ждёт её, чтобы она не освободила его блокировки и не остановила сервис. */
+    @Volatile private var stopJob: Job? = null
     @Volatile private var engine: Engine? = null
     @Volatile private var conn: Connection? = null
     private lateinit var settings: Settings
@@ -112,6 +115,7 @@ class AudioService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var noisyRegistered = false
     @Volatile private var focusDucked = false
+    @Volatile private var streamedOk = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -145,6 +149,8 @@ class AudioService : Service() {
             ACTION_VOL_DOWN -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
             ACTION_TOGGLE_MUTE -> {
                 val m = !AppState.state.value.muted
+                // включаем звук снова — снова забираем аудиофокус (его могли отдать другому приложению)
+                if (!m && AppState.state.value.mode == "speaker" && AppState.state.value.status == Status.STREAMING) requestFocus()
                 engine?.muted = m
                 AppState.mutable.update { it.copy(muted = m) }
                 updateNotification()
@@ -176,16 +182,19 @@ class AudioService : Service() {
 
     private fun startSession(server: ServerInfo, mode: String) {
         val old = job
+        val pendingStop = stopJob
         job = scope.launch {
             old?.let { it.cancel(); it.join() }
+            pendingStop?.join()
             acquireLocks(mode)
             AppState.mutable.value = UiState(status = Status.CONNECTING, mode = mode, server = server, serverName = server.name)
             updateNotification()
             var attempt = 0
+            var failingSince = SystemClock.elapsedRealtime()
             while (isActive) {
+                streamedOk = false
                 try {
                     runSession(server, mode)
-                    attempt = 0
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: FatalError) {
@@ -195,13 +204,23 @@ class AudioService : Service() {
                     AppState.mutable.update { it.copy(message = e.message ?: e.toString()) }
                 }
                 if (!settings.autoReconnect) { setState(Status.ERROR, AppState.state.value.message ?: getString(R.string.st_disconnected)); break }
+                // после успешной трансляции начинаем отсчёт заново: быстрый первый повтор
+                if (streamedOk) { attempt = 0; failingSince = SystemClock.elapsedRealtime() }
+                // ПК выключен или ушёл из сети — не пытаться вечно (батарея), сообщить пользователю
+                if (SystemClock.elapsedRealtime() - failingSince > RECONNECT_GIVE_UP_MS) {
+                    setState(Status.ERROR, getString(R.string.err_gave_up, AppState.state.value.message ?: getString(R.string.st_disconnected)))
+                    break
+                }
                 attempt++
                 setState(Status.RECONNECTING, AppState.state.value.message)
                 delay(minOf(500L * attempt, 3000L))
             }
             if (AppState.state.value.status == Status.ERROR) {
-                releaseLocks()
-                withContext(Dispatchers.Main) { stopForegroundCompat(); stopSelf() }
+                val me = coroutineContext[Job]
+                withContext(Dispatchers.Main + NonCancellable) {
+                    // за это время могли запустить новую сессию — тогда её не трогаем
+                    if (job === me) { job = null; releaseLocks(); stopForegroundCompat(); stopSelf() }
+                }
             }
         }
     }
@@ -312,9 +331,10 @@ class AudioService : Service() {
             e.start()
             if (p.isSpeaker) requestFocus() else abandonFocus()
 
-            val desc = (if (p.codec == Proto.CODEC_OPUS) "Opus ${p.bitrate / 1000} kbps" else "PCM") +
-                " · ${p.frameMs} ms · ${if (p.channels == 2) "stereo" else "mono"} · ${p.transport.uppercase()}"
+            val desc = (if (p.codec == Proto.CODEC_OPUS) "Opus ${p.bitrate / 1000} ${getString(R.string.kbps)}" else "PCM") +
+                " · ${p.frameMs} ${getString(R.string.unit_ms)} · ${getString(if (p.channels == 2) R.string.ch_stereo else R.string.ch_mono)} · ${p.transport.uppercase()}"
             settings.lastServerKey = server.key
+            streamedOk = true
             AppState.mutable.update { it.copy(status = Status.STREAMING, serverName = serverName, codecDesc = desc, message = null) }
             updateNotification()
 
@@ -325,6 +345,7 @@ class AudioService : Service() {
                 if (SystemClock.elapsedRealtime() - c.lastRxMs > 5000) { c.close(getString(R.string.st_timeout)); break }
                 if (tick % 4 == 0) c.sendJson(JSONObject().put("t", "ping").put("ts", SystemClock.elapsedRealtime()))
                 if (e is SpeakerEngine) {
+                    e.error?.let { throw Exception(it) }
                     val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
                     e.ducked = inCall || focusDucked
                     e.volume = settings.volume
@@ -379,9 +400,17 @@ class AudioService : Service() {
     // ───────────── Звук: фокус, наушники ─────────────
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        focusDucked = when (change) {
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> true
-            else -> false
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> focusDucked = true
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                // на телефоне включили другую музыку или видео — выключаем звук ПК, а не играем поверх
+                focusDucked = false
+                focusRequest = null
+                engine?.muted = true
+                AppState.mutable.update { it.copy(muted = true) }
+                updateNotification()
+            }
+            else -> focusDucked = false
         }
     }
 
@@ -443,12 +472,16 @@ class AudioService : Service() {
     private fun stopAll() {
         val j = job
         job = null
-        scope.launch {
+        stopJob = scope.launch {
             j?.cancel()
             j?.join()
-            releaseLocks()
-            AppState.mutable.value = UiState(status = Status.IDLE)
-            withContext(Dispatchers.Main) { stopForegroundCompat(); stopSelf() }
+            withContext(Dispatchers.Main + NonCancellable) {
+                // «Стоп» и сразу «Старт»: новая сессия уже идёт — не освобождаем её блокировки и не гасим сервис
+                if (job != null) return@withContext
+                releaseLocks()
+                AppState.mutable.value = UiState(status = Status.IDLE)
+                stopForegroundCompat(); stopSelf()
+            }
         }
     }
 

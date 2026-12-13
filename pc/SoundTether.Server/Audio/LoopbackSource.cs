@@ -31,6 +31,8 @@ public sealed class LoopbackSource : IDisposable
     /// <summary>Готовый звук: interleaved стерео 48 кГц, число кадров.</summary>
     public event Action<float[], int>? Audio;
     public event Action<string>? Log;
+    /// <summary>Захват начат на устройстве (в том числе после смены устройства по умолчанию).</summary>
+    public event Action<string>? DeviceStarted;
 
     public string DeviceName { get; private set; } = "";
     public string? ActiveDeviceId { get; private set; }
@@ -89,6 +91,7 @@ public sealed class LoopbackSource : IDisposable
 
         _cap.StartRecording();
         _running = true;
+        DeviceStarted?.Invoke(_dev.ID);
         Log?.Invoke($"Захват: {DeviceName} ({_fmt.SampleRate} Гц, {_fmt.Channels} кан., {_fmt.BitsPerSample} бит)");
     }
 

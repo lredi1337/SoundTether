@@ -21,9 +21,11 @@ static class Program
         app.DispatcherUnhandledException += (_, e) => { LogCrash(e.Exception); e.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
 
+        // Сигнал «покажи окно»: повторный запуск exe открывает уже запущенную копию (обычно она свёрнута в трей).
+        using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SoundTether.Server.Show");
         if (!first)
         {
-            Dialog.Show(null, L.T("already.running"), DialogKind.Info);
+            showSignal.Set();
             return 1;
         }
 
@@ -37,6 +39,16 @@ static class Program
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return 2;
         }
+        app.SessionEnding += (_, _) => window.OnSessionEnding();
+        new Thread(() =>
+        {
+            try
+            {
+                while (showSignal.WaitOne())
+                    window.Dispatcher.BeginInvoke(window.ShowFromTray);
+            }
+            catch (ObjectDisposedException) { } // программа завершается
+        }) { IsBackground = true, Name = "SoundTether show signal" }.Start();
         if (hidden) window.Init();
         else window.Show();
         app.Run();

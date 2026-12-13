@@ -19,6 +19,8 @@ public sealed class AppSettings
     public bool SwitchDefaultWhileStreaming { get; set; }
     /// <summary>Какое устройство вернуть после трансляции (переживает сбой программы).</summary>
     public string? RestoreDefaultDeviceId { get; set; }
+    /// <summary>Устройство, у которого мы выключили звук на время трансляции (переживает сбой программы).</summary>
+    public string? RestoreMuteDeviceId { get; set; }
 
     /// <summary>Целевой размер буфера на приёме микрофона, мс.</summary>
     public int MicBufferMs { get; set; } = 40;
@@ -29,7 +31,9 @@ public sealed class AppSettings
     public bool MinimizeToTray { get; set; } = true;
     public bool AutoStartServer { get; set; } = true;
     public bool AutoAdbReverse { get; set; }
-    public string Language { get; set; } = "ru";
+    /// <summary>Язык интерфейса. При первом запуске — по языку Windows (русский или английский).</summary>
+    public string Language { get; set; } =
+        System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "uk" or "be" or "kk" ? "ru" : "en";
     public bool FirewallPrompted { get; set; }
 
     /// <summary>Спрашивать разрешение, когда подключается незнакомое устройство.</summary>
@@ -61,8 +65,13 @@ public sealed class AppSettings
                 if (s != null) { s.Sanitize(); return s; }
             }
         }
-        catch { /* битый файл — берём значения по умолчанию */ }
-        var d = new AppSettings();
+        catch
+        {
+            // битый файл — сохраняем копию для разбора и берём значения по умолчанию
+            try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
+        }
+        // Настроек нет (или файл испорчен): автозапуск берём из реестра, чтобы не потерять его при следующем запуске.
+        var d = new AppSettings { StartWithWindows = Sys.Autostart.Exists() };
         d.Save();
         return d;
     }
@@ -100,7 +109,7 @@ public sealed class AppSettings
 
     void Sanitize()
     {
-        if (Port is < 1024 or > 65535) Port = 59110;
+        if (Port is < 1024 or > 65534) Port = 59110; // порт + 1 — обнаружение
         if (DiscoveryPort is < 1024 or > 65535 || DiscoveryPort == Port) DiscoveryPort = Port + 1;
         MicBufferMs = Math.Clamp(MicBufferMs, 10, 500);
         MicGainDb = Math.Clamp(MicGainDb, -20f, 30f);

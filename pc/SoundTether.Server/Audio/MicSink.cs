@@ -12,6 +12,7 @@ public sealed class MicSink : ISampleProvider, IDisposable
     readonly WasapiOut _out;
     public WaveFormat WaveFormat { get; }
     public string DeviceName { get; }
+    public string DeviceId { get; }
     public event Action<string>? Failed;
     volatile bool _disposed;
 
@@ -20,6 +21,7 @@ public sealed class MicSink : ISampleProvider, IDisposable
         _rx = rx;
         _dev = Devices.Open(_en, deviceId) ?? throw new InvalidOperationException("нет устройства вывода");
         DeviceName = _dev.FriendlyName;
+        DeviceId = _dev.ID;
         var mix = _dev.AudioClient.MixFormat;
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(mix.SampleRate, Math.Min(mix.Channels, 2));
         _out = new WasapiOut(_dev, AudioClientShareMode.Shared, true, 30);
@@ -50,22 +52,28 @@ public sealed class MicSink : ISampleProvider, IDisposable
 /// <summary>Приглушает устройство вывода ПК на время трансляции и восстанавливает исходное состояние.</summary>
 public sealed class EndpointMuter
 {
+    readonly AppSettings? _s;
     string? _id;
     bool _wasMuted;
+
+    /// <param name="s">Куда записать выключенное устройство, чтобы включить его после сбоя программы.</param>
+    public EndpointMuter(AppSettings? s = null) => _s = s;
 
     public bool Active => _id != null;
 
     public void Mute(string? deviceId)
     {
-        if (_id != null) return;
         try
         {
             using var en = new MMDeviceEnumerator();
             using var dev = Devices.Open(en, deviceId);
-            if (dev == null) return;
+            if (dev == null || dev.ID == _id) return;
+            // захват переехал на другое устройство — вернуть звук прежнему
+            Restore();
             _wasMuted = dev.AudioEndpointVolume.Mute;
             dev.AudioEndpointVolume.Mute = true;
             _id = dev.ID;
+            if (_s != null && !_wasMuted) { _s.RestoreMuteDeviceId = _id; _s.Save(); }
         }
         catch { }
     }
@@ -81,5 +89,21 @@ public sealed class EndpointMuter
         }
         catch { }
         _id = null;
+        if (_s?.RestoreMuteDeviceId != null) { _s.RestoreMuteDeviceId = null; _s.Save(); }
+    }
+
+    /// <summary>Прошлый запуск завершился, не вернув звук устройству — включить его.</summary>
+    public static void RecoverAfterCrash(AppSettings s)
+    {
+        if (s.RestoreMuteDeviceId == null) return;
+        try
+        {
+            using var en = new MMDeviceEnumerator();
+            using var dev = en.GetDevice(s.RestoreMuteDeviceId);
+            dev.AudioEndpointVolume.Mute = false;
+        }
+        catch { }
+        s.RestoreMuteDeviceId = null;
+        s.Save();
     }
 }

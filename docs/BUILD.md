@@ -21,7 +21,7 @@ cd pc
 dotnet build SoundTether.sln -c Release
 # один exe-файл (нужен установленный .NET 8 Desktop Runtime):
 dotnet publish SoundTether.Server -c Release -o publish
-# полностью автономный exe (~70 МБ, runtime не нужен):
+# полностью автономный exe (~65 МБ, runtime не нужен):
 dotnet publish SoundTether.Server -c Release -o publish-sc --self-contained true -p:EnableCompressionInSingleFile=true
 ```
 

@@ -84,7 +84,7 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
                         valueRange = 0f..(bitrates.size - 1).toFloat(), steps = bitrates.size - 2, colors = arSliderColors())
                 }
                 var frame by remember { mutableIntStateOf(s.frameMs) }
-                Chips(stringResource(R.string.frame_size), listOf(5, 10, 20).map { it.toString() to "$it ms" }, frame.toString()) {
+                Chips(stringResource(R.string.frame_size), listOf(5, 10, 20).map { it.toString() to "$it " + stringResource(R.string.unit_ms) }, frame.toString()) {
                     frame = it.toInt(); s.frameMs = frame
                 }
                 var transport by remember { mutableStateOf(s.transport) }
@@ -96,7 +96,7 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
 
             Section(stringResource(R.string.sec_speaker)) {
                 var buf by remember { mutableFloatStateOf(s.bufferMs.toFloat()) }
-                Text(stringResource(R.string.buffer) + ": ${buf.roundToInt()} ms")
+                Text(stringResource(R.string.buffer) + ": ${buf.roundToInt()} " + stringResource(R.string.unit_ms))
                 Slider(value = buf, onValueChange = { buf = it; s.bufferMs = (it / 10).roundToInt() * 10 }, valueRange = 20f..300f, colors = arSliderColors())
                 Row {
                     Text(stringResource(R.string.buffer_min), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -126,7 +126,7 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit) {
                 var stereo by remember { mutableStateOf(s.micStereo) }
                 SwitchRow(stringResource(R.string.stereo), stereo) { stereo = it; s.micStereo = it }
                 var gain by remember { mutableFloatStateOf(s.micGainDb) }
-                Text(stringResource(R.string.gain) + ": ${if (gain > 0) "+" else ""}${gain.roundToInt()} dB")
+                Text(stringResource(R.string.gain) + ": ${if (gain > 0) "+" else ""}${gain.roundToInt()} " + stringResource(R.string.unit_db))
                 Slider(value = gain, onValueChange = { gain = it.roundToInt().toFloat(); s.micGainDb = gain }, valueRange = -20f..30f, colors = arSliderColors())
             }
 

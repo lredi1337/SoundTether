@@ -67,12 +67,19 @@ public sealed class AudioReceiver
 
         if (!_playing)
         {
-            if (FillFrames >= target) { _playing = true; _frac = 0; _fade = 0f; }
+            if (FillFrames >= target)
+            {
+                _playing = true; _frac = 0; _fade = 0f;
+                // после провала в сети пакеты приходят пачкой: начинаем с целевой задержки, а не со всего накопленного
+                if (FillFrames > target + _lastFrameSamples) Shrink(target);
+                ResetDrift();
+            }
             else { UpdateLevel(0f); return; }
         }
 
-        // переполнение (например, после долгого лага) — выбрасываем лишнее сразу
-        if (FillFrames > target * 4 + _lastFrameSamples * 2) Shrink(target + target / 2);
+        // переполнение (например, после долгого лага) — выбрасываем лишнее сразу,
+        // иначе подстройка скорости (±0,5 %) съедала бы лишние сотни миллисекунд минутами
+        if (FillFrames > target * 3 + _lastFrameSamples * 2) Shrink(target);
 
         double step = (double)Proto.SampleRate / outRate * _ratio;
         float gain = _gain;
@@ -108,7 +115,7 @@ public sealed class AudioReceiver
             // буфер опустел — уходим в буферизацию; хвост уже обнулён
             _playing = false;
             Underruns++;
-            _emaInit = false;
+            ResetDrift();
         }
 
         UpdateLevel(peak);
@@ -127,9 +134,21 @@ public sealed class AudioReceiver
         _sinceAdjust = 0;
 
         double err = (_ema - target) / target;
-        _integ = Math.Clamp(_integ + err * dt, -15, 15);
-        double adj = Math.Clamp(0.003 * err + 0.0003 * _integ, -0.005, 0.005);
-        _ratio = 1.0 + adj;
+        double raw = 0.003 * err + 0.0003 * _integ;
+        // anti-windup: копим интеграл, только пока регулятор не упёрся в предел,
+        // иначе после долгого лага он ещё долго «тянет» в одну сторону
+        if (Math.Abs(raw) < MaxAdjust) _integ = Math.Clamp(_integ + err * dt, -5, 5);
+        _ratio = 1.0 + Math.Clamp(raw, -MaxAdjust, MaxAdjust);
+    }
+
+    const double MaxAdjust = 0.005;
+
+    void ResetDrift()
+    {
+        _emaInit = false;
+        _integ = 0;
+        _ratio = 1.0;
+        _sinceAdjust = 0;
     }
 
     bool Refill()
@@ -194,7 +213,7 @@ public sealed class AudioReceiver
             excess -= n;
         }
         Dropped++;
-        _emaInit = false;
+        ResetDrift();
     }
 
     int SafeDecode(int len)

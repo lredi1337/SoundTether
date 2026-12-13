@@ -18,3 +18,8 @@ android/.kotlin/
 *.apk
 dist/
 .shots/
+
+# ключи подписи — никогда не в репозиторий
+*.jks
+*.keystore
+keystore.properties

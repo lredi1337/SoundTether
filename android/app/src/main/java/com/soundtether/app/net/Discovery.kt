@@ -58,10 +58,15 @@ object Discovery {
                         if (o.optString("t") != "server") continue
                         val host = p.address.hostAddress ?: continue
                         val viaTether = tether.any { it.contains(p.address) }
+                        val port = o.optInt("port", Proto.DEFAULT_PORT)
+                        if (port !in 1..65535) continue
+                        // имя приходит из сети: без переводов строк и управляющих символов, не длиннее 64
+                        val name = o.optString("name", host).filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }
+                            .trim().take(64).ifEmpty { host }
                         val info = ServerInfo(
-                            name = o.optString("name", host),
+                            name = name,
                             host = host,
-                            port = o.optInt("port", Proto.DEFAULT_PORT),
+                            port = port,
                             id = o.optString("id"),
                             source = if (viaTether) ServerInfo.Source.Tether else ServerInfo.Source.Discovered,
                         )
@@ -86,6 +91,8 @@ object Discovery {
         fun hosts(): List<InetAddress> {
             if (prefix < 24) return listOf(toAddr(ip or mask.inv())) // слишком большая сеть — только broadcast
             val net = ip and mask
+            // /31 (точка-точка) и /32: широковещательного адреса нет, опрашиваем оба адреса, кроме своего
+            if (prefix >= 31) return listOf(net, net or 1).distinct().filter { it != ip }.map(::toAddr)
             val n = mask.inv()
             return (1 until n).map { net or it }.filter { it != ip }.map(::toAddr) + toAddr(net or n)
         }
@@ -94,7 +101,9 @@ object Discovery {
     private fun toInt(b: ByteArray) = b.fold(0) { acc, x -> (acc shl 8) or (x.toInt() and 0xFF) }
     private fun toAddr(v: Int) = InetAddress.getByAddress(byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte()))
 
-    private val TETHER_PREFIXES = listOf("rndis", "ncm", "usb", "eth", "rmnet_usb")
+    // Только интерфейсы USB-модема. rmnet_usb* — это мобильная сеть (модем телефона), eth* — Ethernet-адаптер:
+    // такие сети находятся обычным широковещательным поиском и не должны называться «кабелем».
+    private val TETHER_PREFIXES = listOf("rndis", "ncm", "usb")
 
     /** Подсети USB-модема (телефон раздаёт интернет по кабелю). */
     fun tetherSubnets(): List<Subnet> {

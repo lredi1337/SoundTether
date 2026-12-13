@@ -19,7 +19,7 @@ class Settings(context: Context) {
     var frameMs: Int
         get() = sp.getInt("frameMs", 10)
         set(v) = sp.edit().putInt("frameMs", v).apply()
-    /** Целевой размер буфера приёма, мс (20 — минимальная задержка … 200 — стабильно). */
+    /** Целевой размер буфера приёма, мс (20 — минимальная задержка … 300 — стабильно; допустимо 10…300). */
     var bufferMs: Int
         get() = sp.getInt("bufferMs", 40)
         set(v) = sp.edit().putInt("bufferMs", v.coerceIn(10, 300)).apply()

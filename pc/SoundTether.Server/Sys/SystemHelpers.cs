@@ -23,6 +23,30 @@ public static class Autostart
         catch { }
     }
 
+    /// <summary>Есть ли запись автозапуска SoundTether (с любым путём).</summary>
+    public static bool Exists()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+            return k?.GetValue(Name) != null;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>При старте программы: обновить путь к exe, если автозапуск включён; удалить запись прежней версии.
+    /// Выключенный автозапуск не трогаем — запись удаляется только по щелчку пользователя.</summary>
+    public static void Sync(bool enabled)
+    {
+        if (enabled) { Set(true); return; }
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey, true);
+            k?.DeleteValue(LegacyName, false);
+        }
+        catch { }
+    }
+
     public static bool IsSet()
     {
         try

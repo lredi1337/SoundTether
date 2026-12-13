@@ -16,7 +16,7 @@ public sealed class AudioServer : IDisposable
     readonly List<ClientSession> _sessions = new();
     ClientSession[] _speakers = Array.Empty<ClientSession>();
     readonly DeviceWatcher _watcher;
-    readonly EndpointMuter _muter = new();
+    readonly EndpointMuter _muter;
 
     TcpListener? _listener;
     Socket? _udp;
@@ -40,6 +40,8 @@ public sealed class AudioServer : IDisposable
         Settings = settings;
         _watcher = new DeviceWatcher();
         _watcher.DeviceGone += OnDeviceGone;
+        _muter = new EndpointMuter(settings);
+        EndpointMuter.RecoverAfterCrash(settings);
         // прошлый запуск завершился во время трансляции (сбой, выключение) — вернуть устройство вывода
         if (Settings.RestoreDefaultDeviceId != null) lock (_lock) RestoreDefaultLocked();
     }
@@ -286,7 +288,10 @@ public sealed class AudioServer : IDisposable
         {
             await Task.Delay(500);
             var p = s.Params;
-            if (p != null && !p.IsSpeaker && Sessions.Contains(s)) StartStream(s, p);
+            if (p == null || p.IsSpeaker || !Sessions.Contains(s)) return;
+            // не получилось открыть вывод — сообщаем телефону, иначе он так и шлёт звук «в никуда»
+            string? err = StartStream(s, p);
+            if (err != null) s.SendJson(new System.Text.Json.Nodes.JsonObject { ["t"] = "error", ["code"] = "start", ["msg"] = err });
         });
     }
 
@@ -320,6 +325,7 @@ public sealed class AudioServer : IDisposable
         _loop = new LoopbackSource(Settings.LoopbackDeviceId, _watcher);
         _loop.Log += LogMsg;
         _loop.Audio += OnLoopbackAudio;
+        _loop.DeviceStarted += OnLoopDeviceStarted;
         _loop.Start();
         if (Settings.MutePcWhileStreaming && _switchedTo == null) _muter.Mute(_loop.ActiveDeviceId);
     }
@@ -331,6 +337,7 @@ public sealed class AudioServer : IDisposable
         if (l != null)
         {
             l.Audio -= OnLoopbackAudio;
+            l.DeviceStarted -= OnLoopDeviceStarted;
             l.Dispose();
         }
         _muter.Restore();
@@ -361,13 +368,18 @@ public sealed class AudioServer : IDisposable
         string? switched = _switchedTo;
         _switchedTo = null;
         if (prev == null) return;
-        Settings.RestoreDefaultDeviceId = null;
-        Settings.Save();
         // если пользователь за это время сам выбрал другое устройство — не трогаем
         string? cur = DefaultDevice.GetDefaultRenderId();
-        if (switched != null && cur != switched) return;
-        if (DefaultDevice.IsActive(prev) && DefaultDevice.SetDefaultRender(prev))
+        bool done = (switched != null && cur != switched) || cur == prev;
+        if (!done && DefaultDevice.IsActive(prev) && DefaultDevice.SetDefaultRender(prev))
+        {
             LogMsg($"Устройство вывода Windows возвращено: {DeviceName(prev)}");
+            done = true;
+        }
+        // Прежнее устройство сейчас отключено (наушники вынуты и т. п.) — запись оставляем, вернём при следующем запуске.
+        if (!done) { LogMsg($"Не удалось вернуть устройство вывода {DeviceName(prev)}: оно недоступно"); return; }
+        Settings.RestoreDefaultDeviceId = null;
+        Settings.Save();
     }
 
     static string DeviceName(string id) => Devices.RenderDevices().FirstOrDefault(d => d.Id == id)?.Name ?? id;
@@ -377,11 +389,22 @@ public sealed class AudioServer : IDisposable
         foreach (var s in _speakers) s.Sender?.Push(stereo, frames);
     }
 
+    // Захват переключился на другое устройство (сменили вывод по умолчанию) — приглушаем уже его.
+    void OnLoopDeviceStarted(string id)
+    {
+        Task.Run(() =>
+        {
+            lock (_lock)
+                if (_loop != null && Settings.MutePcWhileStreaming && _switchedTo == null) _muter.Mute(id);
+        });
+    }
+
     void OnDeviceGone(string id)
     {
-        // устройство вывода микрофона пропало — пересоздаём вывод (уйдёт на устройство по умолчанию)
+        // пропало именно устройство вывода микрофона — пересоздаём вывод (уйдёт на устройство по умолчанию).
+        // Чужие устройства (выдернули наушники) микрофон не трогают, иначе в Discord был бы провал звука.
         foreach (var s in Sessions)
-            if (s.Params is { IsSpeaker: false }) RestartMic(s);
+            if (s.Params is { IsSpeaker: false } && s.Sink?.DeviceId == id) RestartMic(s);
     }
 
     /// <summary>Применить изменённые настройки к работающим потокам.</summary>
@@ -406,7 +429,8 @@ public sealed class AudioServer : IDisposable
         }
         if (micDeviceChanged)
             foreach (var s in Sessions)
-                if (s.Params is { IsSpeaker: false } p) StartStream(s, p);
+                if (s.Params is { IsSpeaker: false } p && StartStream(s, p) is string err)
+                    s.SendJson(new System.Text.Json.Nodes.JsonObject { ["t"] = "error", ["code"] = "start", ["msg"] = err });
     }
 
     // ───────────── Разрешение на подключение ─────────────

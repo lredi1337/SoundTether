@@ -1,5 +1,8 @@
 package com.soundtether.app.ui
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -107,17 +110,22 @@ fun MainScreen(
 
     // Автообнаружение каждые ~3 с, пока экран открыт (Wi-Fi и USB-модем).
     // Во время трансляции поиск на паузе, как только список заполнен. «Обновить» запускает один поиск в любой момент.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(scanTrigger, active) {
+      // только пока приложение на экране: в фоне поиск не нужен и тратит батарею
+      lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         while (true) {
             if (active && !manualScan && discovered.isNotEmpty()) break
             scanning = true
             tethering = withContext(Dispatchers.IO) { Discovery.isTethering() }
             val found = Discovery.scan(context, settings.discoveryPort)
             scanning = false
+            // ПК, видимый в прошлом поиске, считаем известным: один потерянный UDP-ответ не должен сбивать выбор
+            val prevKeys = discovered.map { it.key }.toSet()
             discovered.clear()
             discovered.addAll(found.sortedBy { if (it.source == ServerInfo.Source.Tether) 0 else 1 })
             val sel = found.firstOrNull { it.key == selectedKey }
-            val known = sel != null || manual.any { it.key == selectedKey } || selectedKey == "127.0.0.1:${settings.port}"
+            val known = sel != null || selectedKey in prevKeys || manual.any { it.key == selectedKey } || selectedKey == "127.0.0.1:${settings.port}"
             val tetherPc = found.firstOrNull { it.source == ServerInfo.Source.Tether }
             // Кабель надёжнее Wi-Fi: если тот же ПК виден и по USB-модему, переключаемся на модем.
             val sameViaCable = sel?.source == ServerInfo.Source.Discovered && tetherPc != null && tetherPc.id.isNotEmpty() && tetherPc.id == sel.id
@@ -126,11 +134,13 @@ fun MainScreen(
             if (active && discovered.isNotEmpty()) break
             delay(2500)
         }
+      }
     }
 
     val usb = ServerInfo(stringResource(R.string.usb_server), "127.0.0.1", settings.port, source = ServerInfo.Source.Usb)
-    val liveExtra = live?.takeIf { l -> l.host != usb.host && discovered.none { it.key == l.key } && manual.none { it.key == l.key } }
-    val all = (discovered + listOfNotNull(liveExtra) + manual.filter { m -> discovered.none { it.key == m.key } } + usb)
+    val liveExtra = live?.takeIf { l -> l.key != usb.key && discovered.none { it.key == l.key } && manual.none { it.key == l.key } }
+    // ручной 127.0.0.1 (например, из ссылки) совпадает со строкой USB — не показываем его второй раз
+    val all = (discovered + listOfNotNull(liveExtra) + manual.filter { m -> m.key != usb.key && discovered.none { it.key == m.key } } + usb)
     val selected = all.firstOrNull { it.key == (live?.key ?: selectedKey) }
     val showSearching = discovered.isEmpty() && liveExtra == null
     val tetherFound = discovered.any { it.source == ServerInfo.Source.Tether }
@@ -286,8 +296,8 @@ private fun StatusHero(state: UiState, selected: ServerInfo?, settings: Settings
 
         if (state.status == Status.STREAMING) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Metric(stringResource(R.string.ping), if (state.rttMs >= 0) "${state.rttMs}" else "—", "ms", Modifier.weight(1f))
-                Metric(stringResource(R.string.buffer), if (state.mode == "speaker" && state.bufferMs >= 0) "${state.bufferMs}" else "—", "ms", Modifier.weight(1f))
+                Metric(stringResource(R.string.ping), if (state.rttMs >= 0) "${state.rttMs}" else "—", stringResource(R.string.unit_ms), Modifier.weight(1f))
+                Metric(stringResource(R.string.buffer), if (state.mode == "speaker" && state.bufferMs >= 0) "${state.bufferMs}" else "—", stringResource(R.string.unit_ms), Modifier.weight(1f))
                 Metric(stringResource(R.string.lost), "${state.lost}", "", Modifier.weight(1f))
             }
             LevelMeter(if (state.muted) -100f else state.levelDb)
@@ -427,7 +437,11 @@ private fun TetherCard(tethering: Boolean, onOpen: () -> Unit) {
 private fun AddServerDialog(defaultPort: Int, onDismiss: () -> Unit, onAdd: (ServerInfo) -> Unit) {
     var host by remember { mutableStateOf("") }
     var port by remember { mutableStateOf(defaultPort.toString()) }
-    val valid = host.isNotBlank() && port.toIntOrNull() in 1..65535
+    // «IP:порт» разбираем при добавлении, а не при вводе: иначе после двоеточия цифры порта «перескакивали» в поле адреса
+    val hp = host.split(":").takeIf { it.size == 2 && it[1].toIntOrNull() in 1..65535 }
+    val effHost = hp?.get(0) ?: host
+    val effPort = hp?.get(1)?.toInt() ?: port.toIntOrNull()
+    val valid = effHost.isNotBlank() && effHost.all { it.isLetterOrDigit() || it == '.' || it == '-' } && effPort in 1..65535
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Ar.Card,
@@ -436,11 +450,7 @@ private fun AddServerDialog(defaultPort: Int, onDismiss: () -> Unit, onAdd: (Ser
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = host, onValueChange = { v ->
-                        // позволяем вставить сразу «IP:порт»
-                        val parts = v.trim().split(":")
-                        if (parts.size == 2 && parts[1].toIntOrNull() != null) { host = parts[0]; port = parts[1] } else host = v.trim()
-                    },
+                    value = host, onValueChange = { host = it.trim() },
                     label = { Text(stringResource(R.string.ip_address)) }, singleLine = true, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
@@ -452,7 +462,7 @@ private fun AddServerDialog(defaultPort: Int, onDismiss: () -> Unit, onAdd: (Ser
             }
         },
         confirmButton = {
-            TextButton(enabled = valid, onClick = { onAdd(ServerInfo(host, host, port.toInt(), source = ServerInfo.Source.Manual)) }) {
+            TextButton(enabled = valid, onClick = { onAdd(ServerInfo(effHost, effHost, effPort!!, source = ServerInfo.Source.Manual)) }) {
                 Text(stringResource(R.string.add), fontWeight = FontWeight.SemiBold)
             }
         },

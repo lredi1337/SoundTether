@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         _inited = true;
         FillDevices();
         LoadSettingsToUi();
-        Autostart.Set(_s.StartWithWindows); // обновить путь к exe и убрать запись прежней версии
+        if (!_s.NoSave) Autostart.Sync(_s.StartWithWindows); // обновить путь к exe и убрать запись прежней версии
         if (_s.AutoStartServer) StartServer(quiet: _startHidden);
         RefreshAll();
         _timer.Start();
@@ -143,12 +143,23 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized && _s.MinimizeToTray) Hide();
     }
 
-    void ShowFromTray()
+    public void ShowFromTray()
     {
         Init();
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
+    }
+
+    /// <summary>Выход из Windows / выключение: вернуть звук и устройство вывода, пока нас не завершили.</summary>
+    public void OnSessionEnding()
+    {
+        if (_cleaned) return;
+        _cleaned = true;
+        _timer.Stop();
+        _adbTimer.Stop();
+        _server.Dispose();
+        _tray.Dispose();
     }
 
     void ExitApp()

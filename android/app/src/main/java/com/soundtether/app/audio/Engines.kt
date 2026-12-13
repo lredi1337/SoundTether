@@ -49,6 +49,7 @@ class SpeakerEngine(
     settings: Settings,
 ) : Engine {
     val receiver = AudioReceiver(p.codec, p.channels, p.frameSamples, settings.bufferMs)
+    @Volatile var error: String? = null; private set
     @Volatile private var running = false
     private var udp: DatagramSocket? = null
     private val threads = mutableListOf<Thread>()
@@ -157,6 +158,8 @@ class SpeakerEngine(
             }
         } catch (e: Exception) {
             Log.e(TAG, "playback", e)
+            // сервис увидит ошибку и переподключится, а не будет молча «играть» тишину
+            if (running) error = e.message ?: e.toString()
         } finally {
             try { track?.pause(); track?.flush(); track?.release() } catch (_: Exception) {}
         }
