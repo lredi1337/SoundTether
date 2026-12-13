@@ -280,7 +280,7 @@ private fun StatusHero(state: UiState, selected: ServerInfo?, settings: Settings
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(state.serverName ?: "", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (state.status == Status.RECONNECTING && state.message != null) Text(state.message, style = MaterialTheme.typography.bodySmall)
+            if ((state.status == Status.RECONNECTING || state.status == Status.CONNECTING) && state.message != null) Text(state.message, style = MaterialTheme.typography.bodySmall)
             else if (state.codecDesc.isNotEmpty()) Text(state.codecDesc, style = MaterialTheme.typography.bodySmall)
         }
 

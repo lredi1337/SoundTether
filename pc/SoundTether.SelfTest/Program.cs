@@ -20,6 +20,13 @@ if (args.Length >= 1 && args[0] == "serve")
     int secs = args.Length > 2 ? int.Parse(args[2]) : 60;
     using var srv = new AudioServer(new AppSettings { Port = sp, DiscoveryPort = sp + 1, ServerName = Environment.MachineName, NoSave = true });
     srv.Log += s => Console.WriteLine(s);
+    // 4-й аргумент: как отвечать на запрос разрешения — allow (по умолчанию, с запоминанием), once, deny, none (не отвечать)
+    string approve = args.Length > 3 ? args[3] : "allow";
+    srv.ApprovalRequested += r =>
+    {
+        Console.WriteLine($"APPROVAL? {r.DeviceName} {r.Address} id={r.ClientId}");
+        if (approve != "none") _ = Task.Delay(300).ContinueWith(_ => r.Resolve(approve != "deny", approve == "allow"));
+    };
     srv.Start();
     var last = new Dictionary<uint, long>();
     for (int t = 0; t < secs; t++)
@@ -85,6 +92,25 @@ if (args.Length >= 1 && args[0] == "ui")
                 Shot("NavLog", "ui-log.png");
                 Shot("NavHome", "ui-home.png");
                 w.Close();
+                // окно запроса разрешения
+                var req = new SoundTether.Server.Net.ApprovalRequest(null!, "test-id", "samsung SM-S911B", System.Net.IPAddress.Parse("192.168.1.42"));
+                var aw = new SoundTether.Server.UI.ApprovalWindow(req) { WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -4000, Top = 0, ShowActivated = false, Topmost = false };
+                aw.Show();
+                aw.UpdateLayout();
+                {
+                    var root = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper.GetChild(aw, 0);
+                    var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(root);
+                    var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+                    var bg = new System.Windows.Media.DrawingVisual();
+                    using (var dc = bg.RenderOpen())
+                        dc.DrawRectangle(aw.Background, null, new System.Windows.Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                    bmp.Render(bg);
+                    bmp.Render(root);
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                    using var fs = System.IO.File.Create(System.IO.Path.Combine(args[1], "ui-approval.png"));
+                    enc.Save(fs);
+                }
                 Console.WriteLine("shots ok");
             }
         }

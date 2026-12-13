@@ -32,6 +32,11 @@ public sealed class AppSettings
     public string Language { get; set; } = "ru";
     public bool FirewallPrompted { get; set; }
 
+    /// <summary>Спрашивать разрешение, когда подключается незнакомое устройство.</summary>
+    public bool AskNewDevices { get; set; } = true;
+    /// <summary>Устройства, которым разрешено подключаться без вопроса.</summary>
+    public List<TrustedDevice> TrustedDevices { get; set; } = new();
+
     /// <summary>Не записывать на диск (тесты).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool NoSave { get; set; }
 
@@ -78,10 +83,12 @@ public sealed class AppSettings
         catch { }
     }
 
+    readonly object _saveLock = new();
+
     public void Save()
     {
         if (NoSave) return;
-        try
+        lock (_saveLock) try
         {
             Directory.CreateDirectory(Dir);
             var tmp = FilePath + ".tmp";
@@ -99,5 +106,42 @@ public sealed class AppSettings
         MicGainDb = Math.Clamp(MicGainDb, -20f, 30f);
         if (string.IsNullOrEmpty(ServerId)) ServerId = Guid.NewGuid().ToString("N");
         if (Language != "ru" && Language != "en") Language = "ru";
+        TrustedDevices ??= new();
+        TrustedDevices.RemoveAll(d => string.IsNullOrEmpty(d.ClientId));
     }
+
+    // ── Доверенные устройства (вызываются из сетевых потоков и из интерфейса) ──
+
+    public TrustedDevice? FindTrusted(string clientId)
+    {
+        lock (_saveLock) return TrustedDevices.FirstOrDefault(d => d.ClientId == clientId);
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore] public int TrustedCount { get { lock (_saveLock) return TrustedDevices.Count; } }
+
+    /// <summary>Запомнить устройство. tokenHash — хеш выданного ему ключа (null для старых версий приложения).</summary>
+    public void Trust(string clientId, string name, string? tokenHash)
+    {
+        lock (_saveLock)
+        {
+            TrustedDevices.RemoveAll(d => d.ClientId == clientId);
+            TrustedDevices.Add(new TrustedDevice { ClientId = clientId, Name = name, TokenHash = tokenHash, Added = DateTime.Now });
+        }
+        Save();
+    }
+
+    public void ForgetAllDevices()
+    {
+        lock (_saveLock) TrustedDevices.Clear();
+        Save();
+    }
+}
+
+public sealed class TrustedDevice
+{
+    public string ClientId { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>SHA-256 ключа, выданного телефону при разрешении. null — устройство разрешено старой версией приложения без ключей.</summary>
+    public string? TokenHash { get; set; }
+    public DateTime Added { get; set; }
 }

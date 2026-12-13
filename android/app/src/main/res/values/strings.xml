@@ -21,6 +21,10 @@
     <string name="st_disconnected">Отключено</string>
     <string name="st_server_stopped">Сервер остановил трансляцию</string>
     <string name="st_timeout">Нет ответа от сервера</string>
+    <string name="st_wait_approval">Разрешите подключение на компьютере</string>
+    <string name="err_denied">Компьютер отклонил подключение.</string>
+    <string name="err_no_approval">На компьютере не ответили на запрос подключения. Попробуйте ещё раз и нажмите «Разрешить» на ПК.</string>
+    <string name="err_approval_busy">На компьютере уже ждёт ответа другой запрос подключения. Ответьте на него и попробуйте снова.</string>
 
     <string name="err_mic_permission">Нужно разрешение на запись звука, чтобы передавать микрофон.</string>
     <string name="err_protocol">Версии SoundTether на ПК и телефоне несовместимы. Обновите обе.</string>

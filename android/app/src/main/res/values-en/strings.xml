@@ -20,6 +20,10 @@
     <string name="st_disconnected">Disconnected</string>
     <string name="st_server_stopped">The server stopped the stream</string>
     <string name="st_timeout">No response from server</string>
+    <string name="st_wait_approval">Allow the connection on the PC</string>
+    <string name="err_denied">The PC rejected the connection.</string>
+    <string name="err_no_approval">Nobody answered the connection request on the PC. Try again and click Allow on the PC.</string>
+    <string name="err_approval_busy">Another connection request is already waiting on the PC. Answer it and try again.</string>
 
     <string name="err_mic_permission">Audio recording permission is required to send the microphone.</string>
     <string name="err_protocol">SoundTether versions on PC and phone are incompatible. Update both.</string>

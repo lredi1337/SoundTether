@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using QRCoder;
+using SoundTether.Server.Net;
 using SD = System.Drawing;
 using WF = System.Windows.Forms;
 
@@ -120,6 +121,66 @@ public sealed class Dialog : Window
         d.ShowDialog();
         return d._result;
     }
+}
+
+/// <summary>Вопрос «Разрешить устройству подключиться?». Немодальное, поверх остальных окон.</summary>
+public sealed class ApprovalWindow : Window
+{
+    readonly ApprovalRequest _req;
+    bool _answered;
+
+    public ApprovalWindow(ApprovalRequest req)
+    {
+        _req = req;
+        Title = "SoundTether — " + L.T("approve.title");
+        Width = 440;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Topmost = true;
+        Background = (Brush)FindResource("CardBrush");
+        Foreground = (Brush)FindResource("TextBrush");
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        FontSize = 13;
+        SourceInitialized += (_, _) => DarkTitleBar.Apply(this);
+
+        var root = new StackPanel { Margin = new Thickness(24, 22, 24, 20) };
+        root.Children.Add(new TextBlock { Text = L.T("approve.title"), Style = (Style)FindResource("H2") });
+        root.Children.Add(new TextBlock { Text = req.DeviceName, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        root.Children.Add(new TextBlock { Text = req.Address.ToString(), Style = (Style)FindResource("Dim"), FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 2, 0, 0) });
+        root.Children.Add(new TextBlock { Text = L.T("approve.text"), TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new Thickness(0, 12, 0, 0) });
+        var remember = new CheckBox { IsChecked = true, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 14, 0, 0), Content = new TextBlock { Text = L.T("approve.remember") } };
+        if (req.ClientId.Length == 0) { remember.IsChecked = false; remember.IsEnabled = false; }
+        root.Children.Add(remember);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        var deny = new Button { Content = L.T("approve.deny"), Style = (Style)FindResource("Btn"), MinWidth = 110, IsCancel = true };
+        var allow = new Button { Content = L.T("approve.allow"), Style = (Style)FindResource("BtnPrimary"), MinWidth = 110, Margin = new Thickness(8, 0, 0, 0) };
+        // По умолчанию (Enter) ничего не разрешаем: случайное нажатие не должно пускать устройство.
+        deny.Click += (_, _) => Answer(false, false);
+        allow.Click += (_, _) => Answer(true, remember.IsChecked == true);
+        buttons.Children.Add(deny);
+        buttons.Children.Add(allow);
+        root.Children.Add(buttons);
+        Content = root;
+
+        req.Finished += OnFinished;
+        Closed += (_, _) =>
+        {
+            req.Finished -= OnFinished;
+            if (!_answered) _req.Resolve(false, false); // закрыли крестиком — это отказ
+        };
+    }
+
+    void Answer(bool allow, bool remember)
+    {
+        _answered = true;
+        _req.Resolve(allow, remember);
+        Close();
+    }
+
+    // Запрос закрыт без нас (таймаут, остановка сервера)
+    void OnFinished() => Dispatcher.BeginInvoke(() => { _answered = true; Close(); });
 }
 
 /// <summary>Окно с QR-кодом для сопряжения: soundtether://IP:порт.</summary>

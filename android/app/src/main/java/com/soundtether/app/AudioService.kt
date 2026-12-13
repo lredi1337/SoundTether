@@ -215,16 +215,36 @@ class AudioService : Service() {
         val welcome = CompletableDeferred<JSONObject>()
         val started = CompletableDeferred<JSONObject>()
         val closed = CompletableDeferred<String>()
+        val pending = CompletableDeferred<Unit>()
         var fatal: String? = null
+        var serverId = ""
 
         val c = Connection(server.host, server.port, object : Connection.Listener {
             override fun onJson(msg: JSONObject) {
                 when (msg.optString("t")) {
-                    "welcome" -> welcome.complete(msg)
+                    "auth" -> {
+                        // ПК сообщил свой id — отвечаем ключом, который он выдал нам раньше (если есть)
+                        serverId = msg.optString("server")
+                        conn?.sendJson(JSONObject().put("t", "auth").put("token", tokenFor(serverId) ?: ""))
+                    }
+                    "pending" -> {
+                        pending.complete(Unit)
+                        AppState.mutable.update { it.copy(message = getString(R.string.st_wait_approval)) }
+                        updateNotification()
+                    }
+                    "welcome" -> {
+                        msg.optString("token").takeIf { it.isNotEmpty() }?.let { saveToken(msg.optString("server", serverId), it) }
+                        welcome.complete(msg)
+                    }
                     "started" -> started.complete(msg)
                     "error" -> {
                         val text = msg.optString("msg", "error")
-                        if (msg.optString("code") == "proto") fatal = getString(R.string.err_protocol) + "\n" + text
+                        when (msg.optString("code")) {
+                            "proto" -> fatal = getString(R.string.err_protocol) + "\n" + text
+                            "denied" -> fatal = getString(R.string.err_denied)
+                            "approval" -> fatal = getString(R.string.err_no_approval)
+                            "busy" -> fatal = getString(R.string.err_approval_busy)
+                        }
                         if (!started.isCompleted) started.completeExceptionally(Exception(text))
                         if (!welcome.isCompleted) welcome.completeExceptionally(Exception(text))
                         closed.complete(text)
@@ -249,11 +269,16 @@ class AudioService : Service() {
         try {
             try { c.connect() } catch (e: Exception) { throw Exception(getString(R.string.err_connect, server.host, server.port) + " (" + (e.message ?: "") + ")") }
             c.sendJson(JSONObject().put("t", "hello").put("proto", Proto.VERSION).put("app", "SoundTether-Android")
-                .put("ver", appVersion()).put("device", deviceName()).put("id", installId()))
+                .put("ver", appVersion()).put("device", deviceName()).put("id", installId()).put("auth", 1))
             // withTimeoutOrNull, а не withTimeout: таймаут withTimeout — это CancellationException,
             // и цикл переподключения принимал его за «Стоп» и навсегда замолкал.
-            val w = try { withTimeoutOrNull(4000) { welcome.await() } } catch (e: CancellationException) { throw e } catch (e: Exception) { fatal?.let { throw FatalError(it) }; throw e }
+            // Незнакомому телефону ПК отвечает «pending» и ждёт решения пользователя (до минуты).
+            val w = try {
+                withTimeoutOrNull(4000) { welcome.await() }
+                    ?: if (pending.isCompleted) withTimeoutOrNull(65_000) { welcome.await() } else null
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { fatal?.let { throw FatalError(it) }; throw e }
                 ?: throw Exception(getString(R.string.st_timeout))
+            if (pending.isCompleted) AppState.mutable.update { it.copy(message = null) }
             val session = w.optLong("session").toInt()
             val udpPort = w.optInt("udpPort", server.port)
             val serverName = w.optString("name", server.name)
@@ -335,6 +360,15 @@ class AudioService : Service() {
         val m = Build.MODEL ?: "Android"
         val b = Build.MANUFACTURER ?: ""
         return if (m.startsWith(b, ignoreCase = true)) m else "$b $m".trim()
+    }
+
+    /** Ключи доступа, выданные компьютерами (по id компьютера). */
+    private fun tokenFor(serverId: String): String? =
+        if (serverId.isEmpty()) null else getSharedPreferences("soundtether", MODE_PRIVATE).getString("token_$serverId", null)
+
+    private fun saveToken(serverId: String, token: String) {
+        if (serverId.isEmpty()) return
+        getSharedPreferences("soundtether", MODE_PRIVATE).edit().putString("token_$serverId", token).apply()
     }
 
     private fun installId(): String {

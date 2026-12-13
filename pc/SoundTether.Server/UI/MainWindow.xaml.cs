@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         _server.Log += AppendLog;
         _server.Changed += () => Dispatcher.BeginInvoke(RefreshAll);
         _server.Watcher.DevicesChanged += () => Dispatcher.BeginInvoke(FillDevices);
+        _server.ApprovalRequested += r => Dispatcher.BeginInvoke(() => ShowApproval(r));
 
         _tray = new TrayIcon();
         _tray.OpenRequested += ShowFromTray;
@@ -92,6 +93,11 @@ public partial class MainWindow : Window
         TxtPort.Text = L.T("lbl.port.long");
         TxtPortHint.Text = L.T("port.hint");
         BtnApplyPort.Content = L.T("btn.apply");
+        TxtSetSec.Text = L.T("set.security");
+        TxtAsk.Text = L.T("chk.ask");
+        TxtTrustedHint.Text = L.T("trusted.hint");
+        BtnForget.Content = L.T("btn.forget");
+        UpdateTrusted();
         TxtLogTitle.Text = L.T("nav.log");
         BtnClearLog.Content = L.T("btn.clear");
         CbLang.ItemsSource = new[] { "Русский", "English" };
@@ -209,6 +215,7 @@ public partial class MainWindow : Window
             ChkTray.IsChecked = _s.MinimizeToTray;
             ChkAutoServer.IsChecked = _s.AutoStartServer;
             ChkAutoAdb.IsChecked = _s.AutoAdbReverse;
+            ChkAsk.IsChecked = _s.AskNewDevices;
             TbPort.Text = _s.Port.ToString();
             CbLang.SelectedIndex = _s.Language == "en" ? 1 : 0;
         }
@@ -281,6 +288,35 @@ public partial class MainWindow : Window
     {
         _s.StartWithWindows = ChkAutostart.IsChecked == true;
         Autostart.Set(_s.StartWithWindows); _s.Save();
+    }
+
+    void ChkAsk_Click(object sender, RoutedEventArgs e)
+    {
+        if (ChkAsk.IsChecked != true && !Dialog.Ask(this, L.T("ask.off.confirm"))) { ChkAsk.IsChecked = true; return; }
+        _s.AskNewDevices = ChkAsk.IsChecked == true; _s.Save();
+    }
+
+    void BtnForget_Click(object sender, RoutedEventArgs e)
+    {
+        if (_s.TrustedCount == 0 || !Dialog.Ask(this, L.T("forget.confirm"))) return;
+        _s.ForgetAllDevices();
+        UpdateTrusted();
+        AppendLog($"[{DateTime.Now:HH:mm:ss}] Список доверенных устройств очищен");
+    }
+
+    void UpdateTrusted()
+    {
+        TxtTrusted.Text = L.T("trusted.count").Replace("{n}", _s.TrustedCount.ToString());
+        BtnForget.IsEnabled = _s.TrustedCount > 0;
+    }
+
+    void ShowApproval(ApprovalRequest r)
+    {
+        var w = new ApprovalWindow(r);
+        w.Closed += (_, _) => UpdateTrusted();
+        w.Show();
+        w.Activate();
+        if (!IsVisible) _tray.Balloon(L.T("approve.balloon").Replace("{name}", r.DeviceName), false);
     }
 
     void ChkTray_Click(object sender, RoutedEventArgs e) { _s.MinimizeToTray = ChkTray.IsChecked == true; _s.Save(); }

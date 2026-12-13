@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 using SoundTether.Server.Audio;
 using SoundTether.Server.Protocol;
 using SoundTether.Server.Sys;
@@ -22,11 +24,16 @@ public sealed class AudioServer : IDisposable
     Discovery? _discovery;
     LoopbackSource? _loop;
     CancellationTokenSource? _cts;
-    uint _nextId = (uint)Random.Shared.Next(1, int.MaxValue);
 
     public bool Running { get; private set; }
     public event Action? Changed;
     public event Action<string>? Log;
+    /// <summary>Незнакомое устройство просит разрешения подключиться (вызывается не в потоке интерфейса).</summary>
+    public event Action<ApprovalRequest>? ApprovalRequested;
+
+    // Ограничения на подключения: чтобы чужое устройство не могло занять все места.
+    const int MaxSessions = 32, MaxSessionsPerIp = 4, MaxNotReady = 16, MaxPendingApprovals = 3;
+    const int ApprovalTimeoutMs = 60_000;
 
     public AudioServer(AppSettings settings)
     {
@@ -96,6 +103,7 @@ public sealed class AudioServer : IDisposable
         if (!Running) return;
         Running = false;
         _cts?.Cancel();
+        foreach (var r in Approvals()) Finish(r, false, false, timeout: true);
         foreach (var s in Sessions) s.Shutdown();
         lock (_lock) { _sessions.Clear(); _speakers = Array.Empty<ClientSession>(); UpdateLoopbackLocked(); }
         StopSockets();
@@ -133,18 +141,33 @@ public sealed class AudioServer : IDisposable
             try
             {
                 ClientSession s;
+                var ip = ((IPEndPoint)c.Client.RemoteEndPoint!).Address;
                 lock (_lock)
                 {
-                    if (_sessions.Count >= 16) { c.Close(); continue; }
-                    uint id = unchecked(_nextId++);
-                    if (id == 0) id = unchecked(_nextId++);
-                    s = new ClientSession(this, c, id);
+                    bool lo = IPAddress.IsLoopback(ip);
+                    if (_sessions.Count >= MaxSessions
+                        || _sessions.Count(x => !x.Ready) >= MaxNotReady
+                        || (!lo && _sessions.Count(x => x.Remote.Address.Equals(ip)) >= MaxSessionsPerIp))
+                    { c.Close(); continue; }
+                    s = new ClientSession(this, c, NewSessionIdLocked());
                     _sessions.Add(s);
                 }
                 s.Run();
                 NotifyChanged();
             }
             catch (Exception) { try { c.Close(); } catch { } }
+        }
+    }
+
+    /// <summary>Случайный id сессии: по нему принимаются UDP-пакеты, поэтому его не должно быть легко угадать.</summary>
+    uint NewSessionIdLocked()
+    {
+        Span<byte> b = stackalloc byte[4];
+        while (true)
+        {
+            RandomNumberGenerator.Fill(b);
+            uint id = BitConverter.ToUInt32(b);
+            if (id != 0 && !_sessions.Exists(x => x.Id == id)) return id;
         }
     }
 
@@ -180,9 +203,9 @@ public sealed class AudioServer : IDisposable
             lock (_lock) session = _sessions.Find(s => s.Id == h.Session);
             if (session == null) return;
             // пакет должен прийти с того же IP, что и TCP-соединение
-            if (from != null && !from.Address.Equals(session.Remote.Address) && !IPAddress.IsLoopback(session.Remote.Address)) return;
+            if (from != null && !from.Address.Equals(session.Remote.Address)) return;
         }
-        if (h.Session != session.Id) return;
+        if (h.Session != session.Id || !session.Ready) return;
 
         if (h.Type == Proto.TypeUdpHello && from != null)
         {
@@ -386,6 +409,112 @@ public sealed class AudioServer : IDisposable
                 if (s.Params is { IsSpeaker: false } p) StartStream(s, p);
     }
 
+    // ───────────── Разрешение на подключение ─────────────
+
+    readonly List<ApprovalRequest> _approvals = new();
+    readonly Dictionary<string, long> _tempAllow = new(), _tempDeny = new();
+
+    /// <summary>Решить, пускать ли устройство. Вызывается сессией после hello (и auth у новых версий приложения).</summary>
+    internal void Authorize(ClientSession s, string? token)
+    {
+        // По USB (adb reverse) подключение идёт с 127.0.0.1: телефон физически подключён кабелем к этому ПК.
+        if (IPAddress.IsLoopback(s.Remote.Address) || !Settings.AskNewDevices) { s.Accept(null); return; }
+
+        var t = s.ClientId.Length > 0 ? Settings.FindTrusted(s.ClientId) : null;
+        if (t != null && t.TokenHash == null)
+        {
+            // разрешено ещё старой версией приложения: выдаём ключ, если приложение их понимает
+            string? nt = null;
+            if (!s.Legacy) { nt = NewToken(); Settings.Trust(s.ClientId, s.DeviceName, Hash(nt)); }
+            s.Accept(nt);
+            return;
+        }
+        if (t != null && token != null && FixedEquals(Hash(token), t.TokenHash!)) { s.Accept(null); return; }
+
+        ApprovalRequest? req = null;
+        bool created = false;
+        lock (_lock)
+        {
+            long now = Environment.TickCount64;
+            Expire(_tempAllow, now); Expire(_tempDeny, now);
+            // Только для старого приложения: оно не дожидается ответа и переподключается, а новое ждёт ответа в той же сессии.
+            if (s.Legacy && s.ClientId.Length > 0 && _tempAllow.ContainsKey(s.ClientId)) { }
+            else if (s.ClientId.Length > 0 && _tempDeny.ContainsKey(s.ClientId)) { s.Deny("denied", "Connection rejected on the PC"); return; }
+            else
+            {
+                req = _approvals.Find(r => s.ClientId.Length > 0 && r.ClientId == s.ClientId);
+                if (req == null)
+                {
+                    if (_approvals.Count >= MaxPendingApprovals || _approvals.Exists(r => r.Address.Equals(s.Remote.Address)))
+                    { s.Deny("busy", "Another device is waiting for approval on the PC"); return; }
+                    req = new ApprovalRequest(this, s.ClientId, s.DeviceName, s.Remote.Address);
+                    _approvals.Add(req);
+                    created = true;
+                }
+                req.Sessions.Add(s);
+            }
+        }
+        if (req == null) { s.Accept(null); return; }
+        s.SendPending();
+        if (created)
+        {
+            LogMsg($"{s.DeviceName} ({s.Remote.Address}) просит разрешения подключиться");
+            var r = req;
+            _ = Task.Delay(ApprovalTimeoutMs).ContinueWith(_ => Finish(r, false, false, timeout: true));
+            ApprovalRequested?.Invoke(req);
+        }
+    }
+
+    /// <summary>Ответ пользователя на запрос разрешения.</summary>
+    public void Resolve(ApprovalRequest r, bool allow, bool remember) => Finish(r, allow, remember, timeout: false);
+
+    void Finish(ApprovalRequest r, bool allow, bool remember, bool timeout)
+    {
+        List<ClientSession> live;
+        lock (_lock)
+        {
+            if (r.Done) return;
+            r.Done = true;
+            _approvals.Remove(r);
+            live = r.Sessions.Where(_sessions.Contains).ToList();
+            long now = Environment.TickCount64;
+            // Старое приложение не ждёт ответа и переподключается: следующая попытка пройдёт (или будет отклонена) без нового вопроса.
+            if (!timeout && r.ClientId.Length > 0)
+            {
+                if (allow) _tempAllow[r.ClientId] = now + 120_000;
+                else _tempDeny[r.ClientId] = now + 60_000;
+            }
+        }
+        string? token = null;
+        if (allow && remember && r.ClientId.Length > 0)
+        {
+            bool legacyOnly = live.Count > 0 && live.All(x => x.Legacy) || live.Count == 0;
+            token = legacyOnly ? null : NewToken();
+            Settings.Trust(r.ClientId, r.DeviceName, token == null ? null : Hash(token));
+        }
+        foreach (var s in live)
+        {
+            if (allow) s.Accept(s.Legacy ? null : token);
+            else if (timeout) s.Deny("approval", "No answer on the PC");
+            else s.Deny("denied", "Connection rejected on the PC");
+        }
+        LogMsg(timeout ? $"{r.DeviceName}: нет ответа на запрос подключения"
+            : allow ? $"{r.DeviceName}: подключение разрешено{(remember ? " и запомнено" : "")}" : $"{r.DeviceName}: подключение отклонено");
+        r.RaiseFinished();
+    }
+
+    ApprovalRequest[] Approvals() { lock (_lock) return _approvals.ToArray(); }
+
+    static void Expire(Dictionary<string, long> d, long now)
+    {
+        foreach (var k in d.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList()) d.Remove(k);
+    }
+
+    static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    static bool FixedEquals(string a, string b) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(a), Encoding.ASCII.GetBytes(b));
+
     public void Dispose()
     {
         Stop();
@@ -393,4 +522,25 @@ public sealed class AudioServer : IDisposable
         _muter.Restore();
         _watcher.Dispose();
     }
+}
+
+/// <summary>Запрос разрешения на подключение незнакомого устройства.</summary>
+public sealed class ApprovalRequest
+{
+    readonly AudioServer _server;
+    public string ClientId { get; }
+    public string DeviceName { get; }
+    public IPAddress Address { get; }
+    internal readonly List<ClientSession> Sessions = new();
+    internal bool Done;
+    /// <summary>Запрос закрыт: ответом, по таймауту или остановкой сервера.</summary>
+    public event Action? Finished;
+
+    internal ApprovalRequest(AudioServer server, string clientId, string name, IPAddress address)
+    {
+        _server = server; ClientId = clientId; DeviceName = name; Address = address;
+    }
+
+    public void Resolve(bool allow, bool remember) => _server.Resolve(this, allow, remember);
+    internal void RaiseFinished() => Finished?.Invoke();
 }

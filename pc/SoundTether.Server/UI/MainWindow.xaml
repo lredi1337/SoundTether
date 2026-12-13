@@ -239,6 +239,20 @@
                             </DockPanel>
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtSetSec" Style="{StaticResource H2}" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkAsk" Style="{StaticResource Switch}" Click="ChkAsk_Click"><TextBlock x:Name="TxtAsk" TextWrapping="Wrap" Margin="0,0,12,0"/></CheckBox>
+                            <DockPanel Margin="0,12,0,0">
+                                <Button x:Name="BtnForget" DockPanel.Dock="Right" Style="{StaticResource Btn}" Margin="8,0,0,0" Click="BtnForget_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtTrusted"/>
+                                    <TextBlock x:Name="TxtTrustedHint" Style="{StaticResource Dim}" Margin="0,2,12,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 

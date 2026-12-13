@@ -28,7 +28,14 @@ public sealed class ClientSession
     public IPEndPoint Remote { get; }
     public string DeviceName { get; private set; } = "?";
     public string ClientId { get; private set; } = "";
-    public bool Ready { get; private set; }
+    volatile bool _ready, _pending;
+    bool _helloDone, _awaitAuth;
+    /// <summary>Подключение разрешено, обмен звуком возможен.</summary>
+    public bool Ready => _ready;
+    /// <summary>Ждёт ответа пользователя на ПК.</summary>
+    public bool Pending => _pending;
+    /// <summary>Приложение старой версии: не знает про ключи доступа и запрос разрешения.</summary>
+    public bool Legacy { get; private set; } = true;
     public DateTime ConnectedAt { get; } = DateTime.Now;
 
     // Поток звука (управляется AudioServer под его блокировкой)
@@ -109,6 +116,9 @@ public sealed class ClientSession
             {
                 await Task.Delay(1000, ct);
                 if (Environment.TickCount64 - _lastRx > 5000) { Close("timeout"); return; }
+                // Подключение без hello (или зависшее на рукопожатии) не должно занимать место вечно.
+                long age = (long)(DateTime.Now - ConnectedAt).TotalMilliseconds;
+                if (!_ready && ((!_pending && age > 10_000) || age > 75_000)) { Close("handshake timeout"); return; }
                 SendJson(new JsonObject { ["t"] = "ping", ["ts"] = Environment.TickCount64 });
             }
         }
@@ -122,7 +132,7 @@ public sealed class ClientSession
         if (o == null) return;
         string? t = (string?)o["t"];
 
-        if (!Ready && t != "hello") return;
+        if (!_ready && t != "hello" && t != "auth") return;
         switch (t)
         {
             case "hello":
@@ -133,16 +143,24 @@ public sealed class ClientSession
                     _ = Task.Delay(300).ContinueWith(_ => Close("protocol mismatch"));
                     return;
                 }
+                if (_helloDone) return;
+                _helloDone = true;
                 DeviceName = Trim((string?)o["device"], 64) ?? Remote.Address.ToString();
                 ClientId = Trim((string?)o["id"], 64) ?? "";
-                Ready = true;
-                SendJson(new JsonObject
+                Legacy = !(o["auth"] is JsonValue av && av.TryGetValue<int>(out int a) && a >= 1);
+                if (Legacy) _server.Authorize(this, null);
+                else
                 {
-                    ["t"] = "welcome", ["proto"] = Proto.Version, ["name"] = _server.Settings.EffectiveName,
-                    ["session"] = Id, ["udpPort"] = _server.Settings.Port,
-                });
-                _server.NotifyChanged();
-                _server.LogMsg($"Подключено: {DeviceName} ({Remote.Address})");
+                    // Сначала сообщаем id сервера: приложение ищет ключ, выданный именно этим компьютером.
+                    _awaitAuth = true;
+                    SendJson(new JsonObject { ["t"] = "auth", ["server"] = _server.Settings.ServerId });
+                }
+                break;
+
+            case "auth":
+                if (!_awaitAuth) return;
+                _awaitAuth = false;
+                _server.Authorize(this, Trim((string?)o["token"], 128));
                 break;
 
             case "start":
@@ -178,6 +196,36 @@ public sealed class ClientSession
                 Close("bye");
                 break;
         }
+    }
+
+    /// <summary>Подключение разрешено: отправить welcome (с новым ключом доступа, если он выдан).</summary>
+    internal void Accept(string? token)
+    {
+        if (_closed != 0 || _ready) return;
+        _pending = false;
+        _ready = true;
+        var w = new JsonObject
+        {
+            ["t"] = "welcome", ["proto"] = Proto.Version, ["name"] = _server.Settings.EffectiveName,
+            ["session"] = Id, ["udpPort"] = _server.Settings.Port, ["server"] = _server.Settings.ServerId,
+        };
+        if (token != null) w["token"] = token;
+        SendJson(w);
+        _server.NotifyChanged();
+        _server.LogMsg($"Подключено: {DeviceName} ({Remote.Address})");
+    }
+
+    internal void SendPending()
+    {
+        _pending = true;
+        SendJson(new JsonObject { ["t"] = "pending" });
+    }
+
+    internal void Deny(string code, string msg)
+    {
+        _pending = false;
+        SendJson(new JsonObject { ["t"] = "error", ["code"] = code, ["msg"] = msg });
+        _ = Task.Delay(300).ContinueWith(_ => Close(code));
     }
 
     static string? Trim(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : (s.Length > max ? s[..max] : s);
