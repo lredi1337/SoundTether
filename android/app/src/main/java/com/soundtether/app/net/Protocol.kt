@@ -42,6 +42,24 @@ object Proto {
     fun codecName(c: Byte) = if (c == CODEC_PCM) "pcm" else "opus"
 }
 
+/**
+ * Доказательство ключа доступа без его передачи (PROTOCOL.md, «Разрешение на подключение»).
+ * HMAC-SHA256 с ключом SHA-256(token) от строки, привязанной к id сервера, nonce, id телефона и IP-адресу ПК,
+ * на который телефон подключился. Поддельный сервер в сети не получает ни ключа, ни доказательства,
+ * годного для подключения к настоящему ПК.
+ */
+object AuthProof {
+    private const val LABEL = "SoundTether-auth-v1"
+
+    fun compute(token: String, serverId: String, nonce: String, clientId: String, serverIp: String): String {
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8))
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
+        val msg = "$LABEL\n$serverId\n$nonce\n$clientId\n$serverIp"
+        return mac.doFinal(msg.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+    }
+}
+
 data class Header(val type: Byte, val codec: Byte, val channels: Int, val session: Int, val seq: Int, val ts: Int)
 
 /** Параметры потока (сообщение start). */

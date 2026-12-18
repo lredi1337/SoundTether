@@ -59,6 +59,39 @@ public static class Proto
     public static string CodecName(byte id) => id == CodecPcm ? "pcm" : "opus";
 }
 
+/// <summary>
+/// Доказательство ключа доступа без его передачи (PROTOCOL.md, «Разрешение на подключение»).
+/// Ключ HMAC — SHA-256 ключа доступа; сообщение привязано к id сервера, одноразовому nonce,
+/// id клиента и IP-адресу, на который клиент подключился. Поддельный сервер в сети не получает ни ключа,
+/// ни доказательства, годного для подключения к настоящему ПК: у того другой IP.
+/// </summary>
+public static class AuthProof
+{
+    const string Label = "SoundTether-auth-v1";
+
+    public static string NewNonce() => Base64Url(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
+    public static string Base64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>Ключ HMAC из ключа доступа (на ПК хранится именно он, в виде hex).</summary>
+    public static byte[] Key(string token) => System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+    public static byte[] Compute(byte[] key, string serverId, string nonce, string clientId, string serverIp) =>
+        System.Security.Cryptography.HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"{Label}\n{serverId}\n{nonce}\n{clientId}\n{serverIp}"));
+
+    /// <summary>Проверка доказательства (hex) за постоянное время.</summary>
+    public static bool Verify(string keyHex, string proofHex, string serverId, string nonce, string clientId, string serverIp)
+    {
+        try
+        {
+            var expected = Compute(Convert.FromHexString(keyHex), serverId, nonce, clientId, serverIp);
+            var got = Convert.FromHexString(proofHex);
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expected, got);
+        }
+        catch (FormatException) { return false; }
+    }
+}
+
 public readonly record struct PacketHeader(byte Type, byte Codec, byte Channels, uint Session, uint Seq, uint Ts);
 
 /// <summary>Параметры потока, согласованные сообщением start/started.</summary>

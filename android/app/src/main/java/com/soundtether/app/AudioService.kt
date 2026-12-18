@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import com.soundtether.app.audio.Engine
 import com.soundtether.app.audio.MicEngine
 import com.soundtether.app.audio.SpeakerEngine
+import com.soundtether.app.net.AuthProof
 import com.soundtether.app.net.Connection
 import com.soundtether.app.net.Proto
 import com.soundtether.app.net.ServerInfo
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.net.Inet4Address
 import java.net.InetAddress
 
 enum class Status { IDLE, CONNECTING, STREAMING, RECONNECTING, ERROR }
@@ -242,9 +244,15 @@ class AudioService : Service() {
             override fun onJson(msg: JSONObject) {
                 when (msg.optString("t")) {
                     "auth" -> {
-                        // ПК сообщил свой id — отвечаем ключом, который он выдал нам раньше (если есть)
+                        // ПК сообщил свой id и nonce. Если этот ПК раньше выдал нам ключ, доказываем, что знаем его,
+                        // не отправляя сам ключ: доказательство годится только для этой сессии и этого адреса ПК.
                         serverId = msg.optString("server")
-                        conn?.sendJson(JSONObject().put("t", "auth").put("token", tokenFor(serverId) ?: ""))
+                        val nonce = msg.optString("nonce")
+                        val token = tokenFor(serverId)
+                        val serverIp = (conn?.remoteAddress as? Inet4Address)?.hostAddress
+                        val proof = if (token != null && nonce.isNotEmpty() && serverIp != null)
+                            AuthProof.compute(token, serverId, nonce, installId(), serverIp) else ""
+                        conn?.sendJson(JSONObject().put("t", "auth").put("proof", proof))
                     }
                     "pending" -> {
                         pending.complete(Unit)

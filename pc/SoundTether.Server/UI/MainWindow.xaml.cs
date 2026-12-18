@@ -122,7 +122,8 @@ public partial class MainWindow : Window
     {
         base.OnContentRendered(e);
         Init();
-        if (!_s.FirewallPrompted) Dispatcher.BeginInvoke(() => FirewallDialog(false), DispatcherPriority.ApplicationIdle);
+        if (!_s.FirewallPrompted || _s.FirewallRuleVersion < Firewall.RuleVersion)
+            Dispatcher.BeginInvoke(() => FirewallDialog(false), DispatcherPriority.ApplicationIdle);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -457,10 +458,15 @@ public partial class MainWindow : Window
 
     void FirewallDialog(bool manual)
     {
+        bool asked = _s.FirewallPrompted, current = _s.FirewallRuleVersion >= Firewall.RuleVersion;
         _s.FirewallPrompted = true;
+        _s.FirewallRuleVersion = Firewall.RuleVersion;
         _s.Save();
-        if (!manual && Firewall.RuleExists()) return;
-        if (!Dialog.Ask(this, L.T("fw.ask")))
+        bool exists = !manual && Firewall.RuleExists();
+        // Правило уже новое — ничего не делаем. Правила нет, а пользователь раньше отказался — не спрашиваем снова.
+        if (!manual && ((exists && current) || (!exists && asked))) return;
+        // Правило создано прежней версией и действует и в общественных сетях — предлагаем заменить.
+        if (!Dialog.Ask(this, L.T(exists ? "fw.update" : "fw.ask")))
         {
             if (manual) Dialog.Show(this, Firewall.ManualInstructions(_s.Port, _s.DiscoveryPort), DialogKind.Info);
             return;

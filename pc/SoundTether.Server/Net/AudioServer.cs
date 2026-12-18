@@ -439,21 +439,17 @@ public sealed class AudioServer : IDisposable
     readonly Dictionary<string, long> _tempAllow = new(), _tempDeny = new();
 
     /// <summary>Решить, пускать ли устройство. Вызывается сессией после hello (и auth у новых версий приложения).</summary>
-    internal void Authorize(ClientSession s, string? token)
+    internal void Authorize(ClientSession s, string? proof)
     {
         // По USB (adb reverse) подключение идёт с 127.0.0.1: телефон физически подключён кабелем к этому ПК.
         if (IPAddress.IsLoopback(s.Remote.Address) || !Settings.AskNewDevices) { s.Accept(null); return; }
 
+        // Знакомое устройство доказывает, что знает выданный ему ключ. Сам ключ по сети не передаётся,
+        // а доказательство привязано к nonce этой сессии и к адресу ПК, на который подключился телефон.
         var t = s.ClientId.Length > 0 ? Settings.FindTrusted(s.ClientId) : null;
-        if (t != null && t.TokenHash == null)
-        {
-            // разрешено ещё старой версией приложения: выдаём ключ, если приложение их понимает
-            string? nt = null;
-            if (!s.Legacy) { nt = NewToken(); Settings.Trust(s.ClientId, s.DeviceName, Hash(nt)); }
-            s.Accept(nt);
-            return;
-        }
-        if (t != null && token != null && FixedEquals(Hash(token), t.TokenHash!)) { s.Accept(null); return; }
+        if (t?.TokenHash != null && proof != null && s.Nonce != null
+            && AuthProof.Verify(t.TokenHash, proof, Settings.ServerId, s.Nonce, s.ClientId, s.LocalAddress.ToString()))
+        { s.Accept(null); return; }
 
         ApprovalRequest? req = null;
         bool created = false;
@@ -461,17 +457,22 @@ public sealed class AudioServer : IDisposable
         {
             long now = Environment.TickCount64;
             Expire(_tempAllow, now); Expire(_tempDeny, now);
+            string key = TempKey(s.ClientId, s.Remote.Address);
             // Только для старого приложения: оно не дожидается ответа и переподключается, а новое ждёт ответа в той же сессии.
-            if (s.Legacy && s.ClientId.Length > 0 && _tempAllow.ContainsKey(s.ClientId)) { }
-            else if (s.ClientId.Length > 0 && _tempDeny.ContainsKey(s.ClientId)) { s.Deny("denied", "Connection rejected on the PC"); return; }
+            if (s.Legacy && s.ClientId.Length > 0 && _tempAllow.ContainsKey(key)) { }
+            else if (s.ClientId.Length > 0 && _tempDeny.ContainsKey(key)) { s.Deny("denied", "Connection rejected on the PC"); return; }
             else
             {
+                // Присоединиться к уже открытому запросу можно только с того же IP: иначе чужое устройство,
+                // подсмотревшее id телефона, получило бы доступ (и ключ) вместе с ним.
+                if (s.ClientId.Length > 0 && _approvals.Exists(r => r.ClientId == s.ClientId && !r.Address.Equals(s.Remote.Address)))
+                { s.Deny("busy", "Another device is waiting for approval on the PC"); return; }
                 req = _approvals.Find(r => s.ClientId.Length > 0 && r.ClientId == s.ClientId);
                 if (req == null)
                 {
                     if (_approvals.Count >= MaxPendingApprovals || _approvals.Exists(r => r.Address.Equals(s.Remote.Address)))
                     { s.Deny("busy", "Another device is waiting for approval on the PC"); return; }
-                    req = new ApprovalRequest(this, s.ClientId, s.DeviceName, s.Remote.Address);
+                    req = new ApprovalRequest(this, s.ClientId, s.DeviceName, s.Remote.Address, canRemember: s.ClientId.Length > 0 && !s.Legacy);
                     _approvals.Add(req);
                     created = true;
                 }
@@ -505,16 +506,18 @@ public sealed class AudioServer : IDisposable
             // Старое приложение не ждёт ответа и переподключается: следующая попытка пройдёт (или будет отклонена) без нового вопроса.
             if (!timeout && r.ClientId.Length > 0)
             {
-                if (allow) _tempAllow[r.ClientId] = now + 120_000;
-                else _tempDeny[r.ClientId] = now + 60_000;
+                string key = TempKey(r.ClientId, r.Address);
+                if (allow) _tempAllow[key] = now + 120_000;
+                else _tempDeny[key] = now + 60_000;
             }
         }
+        // Запоминаем устройство только вместе с ключом и только если есть кому его выдать: запись без ключа
+        // пускала бы любого, кто знает id телефона (он передаётся по сети открытым текстом).
         string? token = null;
-        if (allow && remember && r.ClientId.Length > 0)
+        if (allow && remember && r.ClientId.Length > 0 && live.Any(x => !x.Legacy))
         {
-            bool legacyOnly = live.Count > 0 && live.All(x => x.Legacy) || live.Count == 0;
-            token = legacyOnly ? null : NewToken();
-            Settings.Trust(r.ClientId, r.DeviceName, token == null ? null : Hash(token));
+            token = NewToken();
+            Settings.Trust(r.ClientId, r.DeviceName, Hash(token));
         }
         foreach (var s in live)
         {
@@ -523,7 +526,7 @@ public sealed class AudioServer : IDisposable
             else s.Deny("denied", "Connection rejected on the PC");
         }
         LogMsg(timeout ? $"{r.DeviceName}: нет ответа на запрос подключения"
-            : allow ? $"{r.DeviceName}: подключение разрешено{(remember ? " и запомнено" : "")}" : $"{r.DeviceName}: подключение отклонено");
+            : allow ? $"{r.DeviceName}: подключение разрешено{(token != null ? " и запомнено" : "")}" : $"{r.DeviceName}: подключение отклонено");
         r.RaiseFinished();
     }
 
@@ -534,10 +537,11 @@ public sealed class AudioServer : IDisposable
         foreach (var k in d.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList()) d.Remove(k);
     }
 
+    static string TempKey(string clientId, IPAddress ip) => clientId + "|" + ip;
+
     static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-    static bool FixedEquals(string a, string b) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(a), Encoding.ASCII.GetBytes(b));
+    /// <summary>Что хранится на ПК: ключ HMAC для проверки доказательства (SHA-256 ключа доступа, hex).</summary>
+    static string Hash(string token) => Convert.ToHexString(AuthProof.Key(token));
 
     public void Dispose()
     {
@@ -555,14 +559,16 @@ public sealed class ApprovalRequest
     public string ClientId { get; }
     public string DeviceName { get; }
     public IPAddress Address { get; }
+    /// <summary>Можно ли запомнить устройство: у приложения есть id и оно понимает ключи доступа.</summary>
+    public bool CanRemember { get; }
     internal readonly List<ClientSession> Sessions = new();
     internal bool Done;
     /// <summary>Запрос закрыт: ответом, по таймауту или остановкой сервера.</summary>
     public event Action? Finished;
 
-    internal ApprovalRequest(AudioServer server, string clientId, string name, IPAddress address)
+    internal ApprovalRequest(AudioServer server, string clientId, string name, IPAddress address, bool canRemember)
     {
-        _server = server; ClientId = clientId; DeviceName = name; Address = address;
+        _server = server; ClientId = clientId; DeviceName = name; Address = address; CanRemember = canRemember;
     }
 
     public void Resolve(bool allow, bool remember) => _server.Resolve(this, allow, remember);

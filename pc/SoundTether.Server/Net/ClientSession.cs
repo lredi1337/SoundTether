@@ -26,6 +26,10 @@ public sealed class ClientSession
 
     public uint Id { get; }
     public IPEndPoint Remote { get; }
+    /// <summary>Адрес ПК, на который подключился клиент: входит в доказательство ключа.</summary>
+    public IPAddress LocalAddress { get; }
+    /// <summary>Одноразовое значение для доказательства ключа (выдаётся в сообщении auth).</summary>
+    internal string? Nonce { get; private set; }
     public string DeviceName { get; private set; } = "?";
     public string ClientId { get; private set; } = "";
     volatile bool _ready, _pending;
@@ -63,6 +67,7 @@ public sealed class ClientSession
         _ns = tcp.GetStream();
         Id = id;
         Remote = (IPEndPoint)tcp.Client.RemoteEndPoint!;
+        LocalAddress = ((IPEndPoint)tcp.Client.LocalEndPoint!).Address.MapToIPv4();
     }
 
     public void Run()
@@ -151,16 +156,18 @@ public sealed class ClientSession
                 if (Legacy) _server.Authorize(this, null);
                 else
                 {
-                    // Сначала сообщаем id сервера: приложение ищет ключ, выданный именно этим компьютером.
+                    // Сообщаем id сервера (приложение ищет ключ, выданный именно этим компьютером) и nonce:
+                    // в ответ приходит не сам ключ, а HMAC от него (см. AuthProof).
                     _awaitAuth = true;
-                    SendJson(new JsonObject { ["t"] = "auth", ["server"] = _server.Settings.ServerId });
+                    Nonce = AuthProof.NewNonce();
+                    SendJson(new JsonObject { ["t"] = "auth", ["server"] = _server.Settings.ServerId, ["nonce"] = Nonce });
                 }
                 break;
 
             case "auth":
                 if (!_awaitAuth) return;
                 _awaitAuth = false;
-                _server.Authorize(this, Trim((string?)o["token"], 128));
+                _server.Authorize(this, o["proof"] is JsonValue pv && pv.TryGetValue<string>(out var proof) ? Trim(proof, 128) : null);
                 break;
 
             case "start":

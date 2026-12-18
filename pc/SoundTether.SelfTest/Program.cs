@@ -93,7 +93,7 @@ if (args.Length >= 1 && args[0] == "ui")
                 Shot("NavHome", "ui-home.png");
                 w.Close();
                 // окно запроса разрешения
-                var req = new SoundTether.Server.Net.ApprovalRequest(null!, "test-id", "samsung SM-S911B", System.Net.IPAddress.Parse("192.168.1.42"));
+                var req = new SoundTether.Server.Net.ApprovalRequest(null!, "test-id", "samsung SM-S911B", System.Net.IPAddress.Parse("192.168.1.42"), canRemember: true);
                 var aw = new SoundTether.Server.UI.ApprovalWindow(req) { WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -4000, Top = 0, ShowActivated = false, Topmost = false };
                 aw.Show();
                 aw.UpdateLayout();
@@ -232,6 +232,18 @@ if (args.Length >= 1 && args[0] == "cable")
 int failed = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "  OK   " : "  FAIL ") + what); if (!ok) failed++; }
 
+// Режим «auth»: только проверка разрешения на подключение и ключей доступа (без звука и без смены устройств).
+if (args.Length >= 1 && args[0] == "auth")
+{
+    var ast = new AppSettings { Port = 59185, DiscoveryPort = 59186, ServerName = "AuthTest", NoSave = true };
+    using var asrv = new AudioServer(ast);
+    asrv.Log += s => Console.WriteLine("    srv " + s);
+    asrv.Start();
+    await AuthTest(asrv, ast);
+    Console.WriteLine(failed == 0 ? "\nВСЕ ПРОВЕРКИ ПРОЙДЕНЫ" : $"\nПРОВАЛЕНО: {failed}");
+    return failed == 0 ? 0 : 1;
+}
+
 const int Port = 59180;
 var settings = new AppSettings { Port = Port, DiscoveryPort = Port + 1, ServerName = "SelfTest", NoSave = true };
 // микрофон выводим на устройство по умолчанию, но шлём тишину — ничего не будет слышно
@@ -319,6 +331,9 @@ Console.WriteLine("[start/stop x20]");
 // ── 5б. Автопереключение устройства вывода Windows ──
 await SwitchDefaultTest();
 
+// ── 5в. Разрешение на подключение и ключи доступа ──
+await AuthTest(server, settings);
+
 // ── 6. Неверная версия протокола ──
 Console.WriteLine("[protocol version]");
 {
@@ -377,6 +392,84 @@ async Task SpeakerTest(string codec, string transport)
     c.Send(new JsonObject { ["t"] = "stop" });
     var stopped = await c.WaitJson("stopped", 2000);
     Check(stopped != null, "stopped");
+}
+
+// Подключение с адреса локальной сети (не 127.0.0.1, иначе разрешение не спрашивается).
+async Task AuthTest(AudioServer srv, AppSettings st)
+{
+    Console.WriteLine("[auth]");
+    var ip = NetUtil.LocalAddresses().FirstOrDefault();
+    if (ip == null) { Console.WriteLine("    нет адреса локальной сети — проверка пропущена"); return; }
+    int port = st.Port;
+    int asked = 0;
+    bool remember = true;
+    void OnAsk(ApprovalRequest r) { Interlocked.Increment(ref asked); r.Resolve(true, remember); }
+    srv.ApprovalRequested += OnAsk;
+    try
+    {
+        // proofFor(serverId, nonce) → доказательство; null — старое приложение без "auth":1
+        async Task<(JsonObject? reply, bool pending)> Hello(string id, Func<string, string, string>? proofFor)
+        {
+            using var c = new Client();
+            await c.Tcp.ConnectAsync(ip, port);
+            c.Begin();
+            var hello = new JsonObject { ["t"] = "hello", ["proto"] = Proto.Version, ["device"] = "AuthTest", ["id"] = id };
+            if (proofFor != null) hello["auth"] = 1;
+            c.Send(hello);
+            if (proofFor != null)
+            {
+                var a = await c.WaitAny(2000, "auth");
+                c.Send(new JsonObject { ["t"] = "auth", ["proof"] = proofFor((string?)a?["server"] ?? "", (string?)a?["nonce"] ?? "") });
+            }
+            var m = await c.WaitAny(3000, "pending", "welcome", "error");
+            bool pending = (string?)m?["t"] == "pending";
+            if (pending) m = await c.WaitAny(3000, "welcome", "error");
+            await Task.Delay(50);
+            return (m, pending);
+        }
+
+        string id = "auth-" + Guid.NewGuid().ToString("N")[..8];
+        string serverIp = ip.ToString();
+
+        // 1. Новое устройство: спрашиваем, после «Разрешить» + «Запомнить» выдаём ключ
+        var (w1, p1) = await Hello(id, (_, _) => "");
+        string? token = (string?)w1?["token"];
+        Check((string?)w1?["t"] == "welcome" && p1 && token != null, "новое устройство: запрос разрешения, welcome с ключом");
+
+        // 2. Знакомое устройство доказывает ключ — без вопроса, ключ не передаётся
+        int before = asked;
+        var (w2, p2) = await Hello(id, (sid, nonce) => Convert.ToHexString(AuthProof.Compute(AuthProof.Key(token ?? ""), sid, nonce, id, serverIp)));
+        Check((string?)w2?["t"] == "welcome" && !p2 && asked == before && w2?["token"] == null, "верное доказательство ключа: вход без вопроса");
+
+        // Дальше разрешаем без «Запомнить», чтобы выданный ключ не менялся. Признак отказа в доступе по ключу —
+        // снова запрос разрешения у пользователя.
+        remember = false;
+
+        // 3. Доказательство для другого адреса ПК (подставной сервер пересылает nonce настоящего) — не принимается
+        before = asked;
+        var (_, p3) = await Hello(id, (sid, nonce) => Convert.ToHexString(AuthProof.Compute(AuthProof.Key(token ?? ""), sid, nonce, id, "10.255.0.1")));
+        Check(p3 && asked == before + 1, "доказательство для чужого адреса ПК не принимается");
+
+        // 4. Сам ключ вместо доказательства (как в предварительной версии) не принимается
+        before = asked;
+        var (_, p4) = await Hello(id, (_, _) => token ?? "");
+        Check(p4 && asked == before + 1, "ключ в открытом виде не принимается");
+
+        // 5. Доказательство со старым nonce (повтор перехваченного) не принимается
+        before = asked;
+        var (_, p5r) = await Hello(id, (sid, _) => Convert.ToHexString(AuthProof.Compute(AuthProof.Key(token ?? ""), sid, "old-nonce", id, serverIp)));
+        Check(p5r && asked == before + 1, "доказательство с чужим nonce не принимается");
+
+        // 6. Старое приложение (без ключей): «Запомнить» не создаёт запись, доверенную по одному id
+        remember = true;
+        int trusted = st.TrustedCount;
+        string legacyId = "legacy-" + Guid.NewGuid().ToString("N")[..8];
+        var (w5, p5) = await Hello(legacyId, null);
+        Check((string?)w5?["t"] == "welcome" && p5 && w5?["token"] == null && st.TrustedCount == trusted && st.FindTrusted(legacyId) == null,
+            "старое приложение: разрешено, но не запомнено без ключа");
+    }
+    finally { srv.ApprovalRequested -= OnAsk; }
+    await Task.Delay(300);
 }
 
 async Task SwitchDefaultTest()
@@ -492,6 +585,21 @@ sealed class Client : IDisposable
             {
                 var o = await _json.Reader.ReadAsync(cts.Token);
                 if ((string?)o["t"] == type) return o;
+            }
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Первое сообщение одного из типов (остальные пропускаются).</summary>
+    public async Task<JsonObject?> WaitAny(int ms, params string[] types)
+    {
+        using var cts = new CancellationTokenSource(ms);
+        try
+        {
+            while (true)
+            {
+                var o = await _json.Reader.ReadAsync(cts.Token);
+                if (types.Contains((string?)o["t"])) return o;
             }
         }
         catch { return null; }

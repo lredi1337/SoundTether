@@ -150,7 +150,7 @@ public sealed class ApprovalWindow : Window
         root.Children.Add(new TextBlock { Text = req.Address.ToString(), Style = (Style)FindResource("Dim"), FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 2, 0, 0) });
         root.Children.Add(new TextBlock { Text = L.T("approve.text"), TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new Thickness(0, 12, 0, 0) });
         var remember = new CheckBox { IsChecked = true, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 14, 0, 0), Content = new TextBlock { Text = L.T("approve.remember") } };
-        if (req.ClientId.Length == 0) { remember.IsChecked = false; remember.IsEnabled = false; }
+        if (!req.CanRemember) { remember.IsChecked = false; remember.IsEnabled = false; }
         root.Children.Add(remember);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };

@@ -87,14 +87,17 @@ public static class Firewall
         return code == 0 && output.Contains(Autostart.ExePath, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Добавляет входящие правила (TCP и UDP) для exe. Запрашивает права администратора (UAC).</summary>
+    /// <summary>Версия правила: 2 — только частные и доменные сети (раньше было profile=any, то есть и общественные).</summary>
+    public const int RuleVersion = 2;
+
+    /// <summary>Добавляет входящие правила (TCP и UDP) для exe, только для частных и доменных сетей. Запрашивает права администратора (UAC).</summary>
     public static bool AddRule()
     {
         string exe = Autostart.ExePath;
         string cmd =
             $"netsh advfirewall firewall delete rule name=\"{RuleName}\" & " +
-            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=TCP profile=any remoteip=localsubnet enable=yes & " +
-            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=UDP profile=any remoteip=localsubnet enable=yes";
+            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=TCP profile=private,domain remoteip=localsubnet enable=yes & " +
+            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow program=\"{exe}\" protocol=UDP profile=private,domain remoteip=localsubnet enable=yes";
         try
         {
             var psi = new ProcessStartInfo("cmd.exe", "/c " + cmd)

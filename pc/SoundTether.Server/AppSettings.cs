@@ -35,6 +35,8 @@ public sealed class AppSettings
     public string Language { get; set; } =
         System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "uk" or "be" or "kk" ? "ru" : "en";
     public bool FirewallPrompted { get; set; }
+    /// <summary>Версия правила брандмауэра, о которой уже спрашивали (Firewall.RuleVersion).</summary>
+    public int FirewallRuleVersion { get; set; }
 
     /// <summary>Спрашивать разрешение, когда подключается незнакомое устройство.</summary>
     public bool AskNewDevices { get; set; } = true;
@@ -86,6 +88,7 @@ public sealed class AppSettings
             var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(old), JsonOpts);
             if (s == null) return;
             s.FirewallPrompted = false; // правило брандмауэра привязано к пути exe, а файл переименован
+            s.FirewallRuleVersion = 0;
             s.Sanitize();
             s.Save();
         }
@@ -116,7 +119,8 @@ public sealed class AppSettings
         if (string.IsNullOrEmpty(ServerId)) ServerId = Guid.NewGuid().ToString("N");
         if (Language != "ru" && Language != "en") Language = "ru";
         TrustedDevices ??= new();
-        TrustedDevices.RemoveAll(d => string.IsNullOrEmpty(d.ClientId));
+        // Записи без ключа (их создавала предварительная версия 1.0.1) пускали по одному id телефона — больше не используются.
+        TrustedDevices.RemoveAll(d => string.IsNullOrEmpty(d.ClientId) || string.IsNullOrEmpty(d.TokenHash));
     }
 
     // ── Доверенные устройства (вызываются из сетевых потоков и из интерфейса) ──
@@ -128,8 +132,8 @@ public sealed class AppSettings
 
     [System.Text.Json.Serialization.JsonIgnore] public int TrustedCount { get { lock (_saveLock) return TrustedDevices.Count; } }
 
-    /// <summary>Запомнить устройство. tokenHash — хеш выданного ему ключа (null для старых версий приложения).</summary>
-    public void Trust(string clientId, string name, string? tokenHash)
+    /// <summary>Запомнить устройство. tokenHash — ключ проверки (SHA-256 выданного ему ключа доступа, hex).</summary>
+    public void Trust(string clientId, string name, string tokenHash)
     {
         lock (_saveLock)
         {
@@ -150,7 +154,7 @@ public sealed class TrustedDevice
 {
     public string ClientId { get; set; } = "";
     public string Name { get; set; } = "";
-    /// <summary>SHA-256 ключа, выданного телефону при разрешении. null — устройство разрешено старой версией приложения без ключей.</summary>
+    /// <summary>SHA-256 ключа, выданного телефону при разрешении (hex). Им же проверяется доказательство ключа (HMAC).</summary>
     public string? TokenHash { get; set; }
     public DateTime Added { get; set; }
 }
