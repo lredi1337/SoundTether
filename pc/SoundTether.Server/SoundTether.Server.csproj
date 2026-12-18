@@ -12,7 +12,7 @@
     <RootNamespace>SoundTether.Server</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Product>SoundTether</Product>
     <Description>SoundTether — звук ПК на телефон и микрофон телефона на ПК</Description>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

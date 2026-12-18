@@ -119,7 +119,7 @@ public sealed class AppSettings
         if (string.IsNullOrEmpty(ServerId)) ServerId = Guid.NewGuid().ToString("N");
         if (Language != "ru" && Language != "en") Language = "ru";
         TrustedDevices ??= new();
-        // Записи без ключа (их создавала предварительная версия 1.0.1) пускали по одному id телефона — больше не используются.
+        // Записи без ключа (их создавала предварительная сборка до 1.1.0) пускали по одному id телефона — больше не используются.
         TrustedDevices.RemoveAll(d => string.IsNullOrEmpty(d.ClientId) || string.IsNullOrEmpty(d.TokenHash));
     }
 
